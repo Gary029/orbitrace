@@ -23,8 +23,24 @@
 #define SAMPLE_US    500
 
 const char *const cause_names[CAUSE_COUNT] = {
-    "unknown", "cpu_hog", "priority_inversion", "slow_server", "lock_holder", "self_drift"
+    "unknown", "cpu_hog", "priority_inversion", "slow_server", "lock_holder", "self_drift",
+    "platform_stall"
 };
+
+/* The longest platform stall that ended inside [from, to], or 0. */
+static uint64_t stall_in(uint64_t from, uint64_t to, uint64_t *end)
+{
+    uint64_t best = 0;
+    pthread_mutex_lock(&g.lock);
+    int n = g.nstall < OTD_STALLS ? g.nstall : OTD_STALLS;
+    for (int i = 0; i < n; i++)
+        if (g.stall_end_ns[i] >= from && g.stall_end_ns[i] <= to && g.stall_len_ns[i] > best) {
+            best = g.stall_len_ns[i];
+            *end = g.stall_end_ns[i];
+        }
+    pthread_mutex_unlock(&g.lock);
+    return best;
+}
 
 static const char *state_name(int s)
 {
@@ -174,14 +190,37 @@ static const thr_t *busiest(const snap_t *a, const snap_t *b, int min_prio, int 
 
 static snap_t snap_a, snap_b;
 
+/* Rate-monotonic check (Liu & Layland 1973): among periodic tasks, the shorter period
+ * should get the higher priority. If the CPU hog is itself a registered periodic task
+ * with a LONGER period than the task it starved, yet a higher priority, the hog is a
+ * configuration mistake rather than a misbehaving thread: the fix is to reorder, not cap. */
+static void rm_check(verdict_t *v, int victim, int victim_prio)
+{
+    uint64_t vp = g.tasks[victim].period_ns;
+    for (int i = 0; i < OT_MAX_TASKS; i++) {
+        task_state_t *t = &g.tasks[i];
+        if (!t->active || t->pid != v->culprit_pid || t->tid != v->culprit_tid) continue;
+        if (t->period_ns > vp && v->culprit_prio > victim_prio) {
+            v->rm_fix = 1;
+            v->rm_prio = victim_prio - 5 > 1 ? victim_prio - 5 : 1;
+            if (v->nchain < OTD_CHAIN)
+                snprintf(v->chain[v->nchain++], OTD_TXT,
+                         "rate-monotonic order broken: %s (period %.0f ms, prio %d) outranks %s (period %.0f ms, prio %d)",
+                         t->name, t->period_ns / 1e6, v->culprit_prio, g.tasks[victim].name, vp / 1e6, victim_prio);
+        }
+        return;
+    }
+}
+
 static void investigate(int idx, uint64_t detect_ns, const char *reason)
 {
     task_state_t *ts = &g.tasks[idx];
     int pid, tid;
     double dl_ms, run_recent, b_run;
+    int drift_ok;
     pthread_mutex_lock(&g.lock);
     pid = ts->pid; tid = ts->tid; dl_ms = ts->deadline_ns / 1e6;
-    run_recent = task_run_recent(ts, 10); b_run = ts->b_run_mean;
+    run_recent = task_run_recent(ts, 10); b_run = ts->b_run_mean; drift_ok = ts->drift_ok;
     pthread_mutex_unlock(&g.lock);
 
     thr_t self;
@@ -207,9 +246,10 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
     double inflight_ms = 0;
     ot_task_t *sht = &g.shm->tasks[idx];
     uint64_t tnow = ot_now_ns(), hd = __atomic_load_n(&sht->head, __ATOMIC_ACQUIRE);
-    if (__atomic_load_n(&sht->in_job, __ATOMIC_ACQUIRE))
-        inflight_ms = (double)(tnow - sht->cur_release_ns) / 1e6;
-    else if (hd > 0) {
+    uint64_t cur_rel = __atomic_load_n(&sht->cur_release_ns, __ATOMIC_ACQUIRE);
+    if (__atomic_load_n(&sht->in_job, __ATOMIC_ACQUIRE)) {
+        if (tnow > cur_rel) inflight_ms = (double)(tnow - cur_rel) / 1e6;   /* no unsigned wrap */
+    } else if (hd > 0) {
         /* not started yet: late since the release that should have come */
         uint64_t due = sht->ring[(hd - 1) % OT_RING].release_ns + sht->period_ns;
         if (tnow > due) inflight_ms = (double)(tnow - due) / 1e6;
@@ -231,6 +271,10 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
     snprintf(v.late_task, sizeof(v.late_task), "%s", ts->name);
     v.detect_ns = detect_ns;
     v.deadline_ms = dl_ms;
+    {
+        uint32_t m = __atomic_load_n(&g.shm->mode.mode, __ATOMIC_ACQUIRE);
+        if (m < OT_MAX_MODES) snprintf(v.mode, sizeof(v.mode), "%s", g.shm->mode.names[m]);
+    }
     snprintf(v.reason, sizeof(v.reason), "%s", reason);
     v.samples = nc;
     {
@@ -241,13 +285,21 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
         v.late_ms = inflight_ms > last ? inflight_ms : last;
     }
 
-    if (running > bestn && b_run > 0 && run_recent > 1.3 * b_run) {
+    /* Self drift only when the sampler confirmed a sustained, still-rising climb. A late task
+     * that is merely running, with no confirmed drift, has no culprit: unless the deadline
+     * was actually missed, that is a transient (host noise) and is dropped below. */
+    if (running > bestn && drift_ok) {
         v.cause = CAUSE_SELF_DRIFT;
         v.agree = running;
         snprintf(v.culprit, sizeof(v.culprit), "%s", ts->name);
         v.culprit_pid = pid; v.culprit_tid = tid; v.culprit_prio = task_prio;
         snprintf(v.chain[v.nchain++], OTD_TXT, "%s spends its time running, not waiting", ts->name);
         snprintf(v.chain[v.nchain++], OTD_TXT, "its CPU time per job rose from %.2f ms to %.2f ms", b_run, run_recent);
+    } else if (running > bestn) {
+        v.cause = CAUSE_UNKNOWN;
+        v.agree = running;
+        snprintf(v.chain[v.nchain++], OTD_TXT, "%s was running its own code in %d of %d samples", ts->name, running, nc);
+        snprintf(v.chain[v.nchain++], OTD_TXT, "its CPU time per job is not drifting (%.2f ms against %.2f ms)", run_recent, b_run);
     } else if (best >= 0) {
         cand_t *c = &cands[best];
         v.cause = c->kind;
@@ -273,6 +325,7 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
                 if (v.nchain < OTD_CHAIN)
                     snprintf(v.chain[v.nchain++], OTD_TXT, "%s (prio %d) used %.0f%% of the window",
                              v.culprit, h->real_prio, 100.0 * d / window);
+                rm_check(&v, idx, task_prio);
             }
         } else if (c->kind == CAUSE_PRIORITY_INVERSION) {
             /* Culprit = the starved holder; second = the middle-priority thread running instead. */
@@ -299,9 +352,27 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
     }
     v.verdict_ns = ot_now_ns();
 
+    /* No flight thread explains it, but orbitraced's own sampler on the other CPU was held
+     * off at the same moment: the machine stalled, not the software. */
+    if (v.cause == CAUSE_UNKNOWN) {
+        uint64_t end = 0, from = detect_ns > 2 * ts->deadline_ns ? detect_ns - 2 * ts->deadline_ns : 0;
+        uint64_t len = stall_in(from, v.verdict_ns, &end);
+        if (len) {
+            v.cause = CAUSE_PLATFORM_STALL;
+            v.nchain = 0;
+            snprintf(v.chain[v.nchain++], OTD_TXT,
+                     "orbitraced's 2 ms sampler on CPU 0 was also held off for %.1f ms at the same moment",
+                     len / 1e6);
+            snprintf(v.chain[v.nchain++], OTD_TXT,
+                     "both CPUs lost the time: a hypervisor or firmware stall, not a flight task");
+            v.agree = v.samples;
+        }
+    }
+
     /* Weak evidence (few samples agree) is not a verdict; neither is an unexplained
      * risk that never became a miss. */
-    int weak = v.cause != CAUSE_SELF_DRIFT && (v.agree < 3 || v.agree * 10 < v.samples * 4);
+    int weak = v.cause != CAUSE_SELF_DRIFT && v.cause != CAUSE_PLATFORM_STALL &&
+               (v.agree < 3 || v.agree * 10 < v.samples * 4);
     if (g.verbose) {
         printf("orbitraced: t=%.3f investigated %s (%s): %s/%s agree %d/%d running %d late %.1f ms%s\n",
                v.verdict_ns / 1e9, v.late_task, reason, cause_names[v.cause], v.culprit, v.agree,
@@ -309,21 +380,22 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
         fflush(stdout);
     }
     if (weak && v.cause != CAUSE_UNKNOWN) v.cause = CAUSE_UNKNOWN;
-    if (v.cause == CAUSE_UNKNOWN && v.late_ms <= v.deadline_ms) return;
+    if ((v.cause == CAUSE_UNKNOWN || v.cause == CAUSE_PLATFORM_STALL) && v.late_ms <= v.deadline_ms) return;
 
     /* The same task, cause and culprit (by name: a restart changes the pid) within 6 s
      * is the same incident still going on. */
-    static int last_task = -1, last_cause = -1;
-    static char last_culprit[OT_NAME_LEN];
-    static uint64_t last_ns;
-    if (idx == last_task && v.cause == last_cause && strcmp(v.culprit, last_culprit) == 0 &&
-        v.verdict_ns - last_ns < 6000000000ull) {
-        last_ns = v.verdict_ns;
+    /* Remembered per task, so findings on two tasks interleaving do not defeat it. */
+    static int last_cause[OT_MAX_TASKS] = { [0 ... OT_MAX_TASKS - 1] = -1 };
+    static char last_culprit[OT_MAX_TASKS][OT_NAME_LEN];
+    static uint64_t last_ns[OT_MAX_TASKS];
+    if (v.cause == last_cause[idx] && strcmp(v.culprit, last_culprit[idx]) == 0 &&
+        v.verdict_ns - last_ns[idx] < 6000000000ull) {
+        last_ns[idx] = v.verdict_ns;
         return;
     }
-    last_task = idx; last_cause = v.cause;
-    snprintf(last_culprit, sizeof(last_culprit), "%s", v.culprit);
-    last_ns = v.verdict_ns;
+    last_cause[idx] = v.cause;
+    snprintf(last_culprit[idx], OT_NAME_LEN, "%s", v.culprit);
+    last_ns[idx] = v.verdict_ns;
 
     pthread_mutex_lock(&g.lock);
     v.incident = ++g.incidents;

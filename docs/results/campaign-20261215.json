@@ -1,7 +1,8 @@
 {
  "runs": 30,
- "correct": 27,
- "false_alarms": 8,
+ "correct": 30,
+ "false_alarms": 5,
+ "platform_stalls": 0,
  "latency_ms": {
   "drift": {
    "median": 464.76251149999996,
@@ -9,14 +10,14 @@
    "n": 6
   },
   "ai-spike": {
-   "median": 119.832372,
+   "median": 114.811824,
    "max": 177.83914,
-   "n": 9
+   "n": 10
   },
   "slow-server": {
-   "median": 86.648568,
+   "median": 87.950532,
    "max": 234.386434,
-   "n": 6
+   "n": 8
   },
   "inversion": {
    "median": 138.1665955,
@@ -29,12 +30,10 @@
    "self_drift": 6
   },
   "ai-spike": {
-   "self_drift": 1,
-   "cpu_hog": 9
+   "cpu_hog": 10
   },
   "slow-server": {
-   "slow_server": 6,
-   "unknown": 2
+   "slow_server": 8
   },
   "inversion": {
    "priority_inversion": 6

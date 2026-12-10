@@ -22,7 +22,7 @@ case "$1" in
     ;;
   stop)
     slay -f fsw_launch 2>/dev/null
-    for p in attitude_ctl bus_server ai_detector hk_logger telemetry_replay campaign; do
+    for p in attitude_ctl nav_filter mode_mgr mem_scrub bus_server ai_detector hk_logger telemetry_replay campaign; do
       slay -f $p 2>/dev/null
     done
     slay -f orbitraced 2>/dev/null

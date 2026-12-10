@@ -18,6 +18,8 @@ int main(void)
     fsw_ctl_t *c = fsw_map(0);
     if (!c) { perror("fsw_map"); return 1; }
     int lock = ot_lock_register(FSW_LOCK_NAME);
+    /* the 1 Hz rate group: monitored, not critical (a late housekeeping record is tolerable) */
+    int h = ot_task_register("hk_logger", 1000000000ull, 1000000000ull, 0);
     printf("hk_logger: running\n");
 
     uint32_t seq_seen = c->fault_seq;
@@ -32,11 +34,15 @@ int main(void)
             ot_mutex_unlock(lock, &c->store_lock);
             continue;
         }
-        if (ot_now_ns() >= next) {
+        uint64_t now = ot_now_ns();
+        if (now >= next) {
+            ot_job_begin(h, next);
             ot_mutex_lock(lock, &c->store_lock);
             ot_spin_cpu_ns(2000000ull);
             ot_mutex_unlock(lock, &c->store_lock);
+            ot_job_end(h);
             next += 1000000000ull;
+            if (next <= now) next = now + 1000000000ull;   /* fell behind: skip, do not burst */
         }
         struct timespec ts = { 0, 50000000L };
         nanosleep(&ts, NULL);

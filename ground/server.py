@@ -31,7 +31,7 @@ os.makedirs(DATA, exist_ok=True)
 state = {"tick": None, "verdicts": [], "reports": {}, "target": None, "history": [], "last_rx": 0}
 lock = threading.RLock()   # re-entrant: broadcast() may run while udp_loop holds it
 clients = []          # SSE client queues
-FAULTS = {"ai-spike", "inversion", "slow-server", "drift", "none"}
+FAULTS = {"ai-spike", "inversion", "slow-server", "drift", "nav-search", "none"}
 
 
 def broadcast(obj):
@@ -71,6 +71,7 @@ def udp_loop(port, ai_enabled):
                 if prev and msg["t"] < prev["t"]:
                     # orbitraced restarted: its incident numbers start again from 1
                     state["verdicts"], state["reports"], state["history"], state["recent"] = [], {}, [], []
+                    state["escalations"], state["downlinked"] = [], []
                     broadcast({"type": "reset"})
                 state["tick"] = msg
                 state["recent"] = (state.get("recent", []) + [msg])[-200:]   # last 20 s
@@ -87,6 +88,11 @@ def udp_loop(port, ai_enabled):
                 vlog.write(json.dumps(msg) + "\n")
                 vlog.flush()
                 threading.Thread(target=run_analyst, args=(msg, ai_enabled), daemon=True).start()
+            elif msg.get("type") == "escalation":
+                state["escalations"] = (state.get("escalations", []) + [msg])[-50:]
+            elif msg.get("type") == "downlink":
+                # what really reached the ground over the pass-limited space link
+                state["downlinked"] = (state.get("downlinked", []) + [msg])[-200:]
         broadcast(msg)
 
 
@@ -142,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
                                    "reports": state["reports"], "target": state["target"],
                                    "history": state["history"][-3000:],
                                    "recent": state.get("recent", []),
+                                   "escalations": state.get("escalations", []),
+                                   "downlinked": state.get("downlinked", []),
                                    "link_age": time.time() - state["last_rx"] if state["last_rx"] else None})
             return self.send(200, body)
         if self.path == "/events":

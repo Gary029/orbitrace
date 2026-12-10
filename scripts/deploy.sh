@@ -24,10 +24,11 @@ fi
 ssh "${SSH_OPTS[@]}" "root@$IP" \
     'mkdir -p /data/orbitrace/bin; [ -f /data/orbitrace/bin/target-run.sh ] && sh /data/orbitrace/bin/target-run.sh stop >/dev/null 2>&1; sleep 1; rm -f /data/orbitrace/*.kev' </dev/null
 scp "${SSH_OPTS[@]}" \
-    "$B/daemon/orbitraced" "$B/tools/orbictl" "$B/tools/campaign" "$B/tools/otbench" \
+    "$B/daemon/orbitraced" "$B/tools/orbictl" "$B/tools/campaign" "$B/tools/otbench" "$B/tools/clkskew" \
     "$B/demo/fsw/attitude_ctl" "$B/demo/fsw/bus_server" "$B/demo/fsw/ai_detector" \
     "$B/demo/fsw/hk_logger" "$B/demo/fsw/telemetry_replay" "$B/demo/fsw/fsw_launch" \
-    "$B/demo/fsw/fsw_inject" "$B/probe/qnx_probe" "$ORBITRACE_ROOT/scripts/target-run.sh" \
+    "$B/demo/fsw/fsw_inject" "$B/demo/fsw/nav_filter" "$B/demo/fsw/mem_scrub" \
+    "$B/demo/fsw/mode_mgr" "$B/probe/qnx_probe" "$ORBITRACE_ROOT/scripts/target-run.sh" \
     "root@$IP:/data/orbitrace/bin/"
 if [ -f "$B/inversion" ]; then   # codelab program, if built
     scp "${SSH_OPTS[@]}" "$B/inversion" "root@$IP:/data/orbitrace/bin/"

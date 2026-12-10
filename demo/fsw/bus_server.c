@@ -26,6 +26,7 @@ int main(void)
     name_attach_t *att = name_attach(NULL, FSW_BUS_NAME, 0);
     if (!att) { perror("name_attach"); return 1; }
     printf("bus_server: ready on '%s'\n", FSW_BUS_NAME);
+    uint64_t boot_ns = ot_now_ns();
 
     for (;;) {
         recv_t msg;
@@ -38,8 +39,10 @@ int main(void)
         if (msg.type == _IO_CONNECT) { MsgReply(rcvid, EOK, NULL, 0); continue; }
         if (msg.type > _IO_BASE && msg.type <= _IO_MAX) { MsgError(rcvid, ENOSYS); continue; }
 
-        /* Fault: the server stalls inside the request (e.g. a slow flash write). */
-        if (fsw_fault_active(c, FAULT_SLOW_SERVER)) {
+        /* Fault: the server stalls inside each request (a degraded state, e.g. a flash
+         * driver stuck in a retry loop). The state belongs to this process instance: a
+         * restart clears it, which is what makes "restart the server" a real fix. */
+        if (fsw_fault_active(c, FAULT_SLOW_SERVER) && c->fault_start_ns >= boot_ns) {
             struct timespec ts = { 0, 15000000 };
             nanosleep(&ts, NULL);
         }

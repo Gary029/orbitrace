@@ -25,6 +25,7 @@ fsw_ctl_t *fsw_map(int create)
         pthread_mutexattr_setprotocol(&a, PTHREAD_PRIO_NONE);
         pthread_mutex_init(&c->store_lock, &a);
         pthread_mutexattr_destroy(&a);
+        c->mode = MODE_NOMINAL;
         __atomic_store_n(&c->magic, FSW_MAGIC, __ATOMIC_RELEASE);
     }
     return c;

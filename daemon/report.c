@@ -11,6 +11,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <spawn.h>
@@ -96,13 +97,38 @@ void verdict_json(verdict_t *v, char *buf, int len)
              "\"reason\":\"%s\",\"cause\":\"%s\",\"culprit\":\"%s\",\"culprit_pid\":%d,"
              "\"culprit_tid\":%d,\"culprit_prio\":%d,\"culprit_cpu_pct\":%.0f,\"second\":\"%s\","
              "\"second_prio\":%d,\"lock\":\"%s\",\"samples\":%d,\"agree\":%d,\"chain\":[%s],"
-             "\"action\":\"%s\",\"blackbox\":\"%s\",\"mode\":\"%s\"}",
+             "\"action\":\"%s\",\"blackbox\":\"%s\",\"mode\":\"%s\",\"sat_mode\":\"%s\",\"rm_fix\":%d}",
              v->incident, (v->detect_ns - g.start_ns) / 1e6, (unsigned long long)v->detect_ns,
              (unsigned long long)v->verdict_ns,
              (v->verdict_ns - v->detect_ns) / 1e6, v->late_task, v->late_ms, v->deadline_ms,
              reason, cause_names[v->cause], v->culprit, v->culprit_pid, v->culprit_tid,
              v->culprit_prio, v->culprit_cpu_pct, v->second, v->second_prio, v->lock, v->samples,
-             v->agree, chain, act, v->blackbox, g.advise_only ? "advise" : "active");
+             v->agree, chain, act, v->blackbox, g.advise_only ? "advise" : "active", v->mode, v->rm_fix);
+}
+
+/* An escalation: orbitraced asked the mission's mode manager for safe mode. */
+void report_escalation(int incident, const char *why, int requested)
+{
+    static FILE *elog;
+    if (!elog) {
+        char path[128];
+        snprintf(path, sizeof(path), "%s/escalations.jsonl", OTD_DIR);
+        elog = fopen(path, "a");
+    }
+    char w[256], buf[512];
+    json_str(w, sizeof(w), why);
+    uint64_t now = ot_now_ns();
+    snprintf(buf, sizeof(buf),
+             "{\"type\":\"escalation\",\"t_ms\":%.1f,\"t_ns\":%llu,\"incident\":%d,\"why\":\"%s\",\"requested\":%d}",
+             (now - g.start_ns) / 1e6, (unsigned long long)now, incident, w, requested);
+    send_line(buf);
+    if (elog) { fprintf(elog, "%s\n", buf); fflush(elog); }
+    char rec[360];
+    snprintf(rec, sizeof(rec), "{\"kind\":\"escalation\",\"i\":%d,\"t\":%.1f,\"why\":\"%.200s\",\"req\":%d}",
+             incident, (now - g.start_ns) / 1e6, w, requested);
+    downlink_queue(0, incident, rec);
+    printf("orbitraced: ESCALATION%s: %s\n", requested ? " (safe mode requested)" : " (advise only)", why);
+    fflush(stdout);
 }
 
 void report_verdict(verdict_t *v)
@@ -112,6 +138,51 @@ void report_verdict(verdict_t *v)
     verdict_json(v, buf, sizeof(buf));
     send_line(buf);
     if (vlog) { fprintf(vlog, "%s\n", buf); fflush(vlog); }
+    /* the compact form that waits for a pass: enough for an operator to act on */
+    char act[100], rec[360];
+    json_str(act, sizeof(act), v->action);
+    snprintf(rec, sizeof(rec),
+             "{\"kind\":\"finding\",\"i\":%d,\"t\":%.1f,\"m\":\"%s\",\"task\":\"%s\",\"late\":%.1f,"
+             "\"cause\":\"%s\",\"culprit\":\"%s\",\"act\":\"%s\",\"bb\":\"%s\"}",
+             v->incident, (v->detect_ns - g.start_ns) / 1e6, v->mode, v->late_task, v->late_ms,
+             cause_names[v->cause], v->culprit, act, v->blackbox);
+    downlink_queue(v->late_ms > v->deadline_ms ? 1 : 2, v->incident, rec);
+}
+
+/* ---------- schedulability ----------
+ * Utilisation of the registered periodic tasks (measured CPU per job / period) against the
+ * Liu & Layland rate-monotonic bound n(2^(1/n) - 1), and whether priorities follow
+ * rate-monotonic order (shorter period, higher priority). Called with g.lock held. */
+typedef struct { double u, bound; int n, order_ok; char note[160]; } sched_t;
+
+static void sched_check(sched_t *s)
+{
+    memset(s, 0, sizeof(*s));
+    s->order_ok = 1;
+    for (int i = 0; i < OT_MAX_TASKS; i++) {
+        task_state_t *t = &g.tasks[i];
+        if (!t->active || !t->period_ns) continue;
+        thr_t th;
+        if (thr_status(t->pid, t->tid, &th, NULL) == 0) t->prio = th.real_prio;
+        double run = t->baselined ? t->b_run_mean : task_run_recent(t, 50);
+        s->u += run / (t->period_ns / 1e6);
+        s->n++;
+    }
+    if (s->n) s->bound = s->n * (pow(2.0, 1.0 / s->n) - 1.0);
+    for (int i = 0; i < OT_MAX_TASKS && s->order_ok; i++)
+        for (int j = 0; j < OT_MAX_TASKS; j++) {
+            task_state_t *a = &g.tasks[i], *b = &g.tasks[j];
+            if (!a->active || !b->active || !a->period_ns || !b->period_ns) continue;
+            /* background work (scrubbing, housekeeping) is placed low on purpose: the
+             * ordering rule applies among the critical rate groups */
+            if (!a->critical || !b->critical) continue;
+            if (a->period_ns > b->period_ns && a->prio > b->prio) {
+                s->order_ok = 0;
+                snprintf(s->note, sizeof(s->note), "%s (%.0f ms, prio %d) outranks %s (%.0f ms, prio %d)",
+                         a->name, a->period_ns / 1e6, a->prio, b->name, b->period_ns / 1e6, b->prio);
+                break;
+            }
+        }
 }
 
 /* ---------- 10 Hz tick ---------- */
@@ -143,9 +214,34 @@ void *reporter_main(void *arg)
         double daemon_pct = now > t0 ? 100.0 * (double)(cpu - cpu0) / (double)(now - t0) : 0;
         cpu0 = cpu; t0 = now;
 
+        /* mission mode, watchdog and schedulability */
+        ot_mode_t *md = &g.shm->mode;
+        uint32_t mi = md->mode < OT_MAX_MODES ? md->mode : 0;
+        pthread_mutex_lock(&g.lock);
+        double wdt_worst = g.wdt_worst_ns / 1e6;
+        g.wdt_worst_ns = 0;
+        sched_t sc;
+        sched_check(&sc);
+        pthread_mutex_unlock(&g.lock);
+        char note[160];
+        json_str(note, sizeof(note), sc.note);
+        dl_state_t dl;
+        downlink_step(now, &dl, send_line);
         int o = snprintf(buf, sizeof(buf), "{\"type\":\"tick\",\"t\":%.3f,\"mode\":\"%s\",\"daemon_cpu\":%.2f,"
-                         "\"incidents\":%d,\"tasks\":[", (now - g.start_ns) / 1e9,
-                         g.advise_only ? "advise" : "active", daemon_pct, g.incidents);
+                         "\"incidents\":%d,\"escalations\":%d,"
+                         "\"sat\":{\"mode\":\"%s\",\"since_s\":%.1f,\"safe\":%d},"
+                         "\"wdt\":{\"timeout_ms\":%.0f,\"worst_ms\":%.1f},"
+                         "\"sched\":{\"u\":%.3f,\"bound\":%.3f,\"n\":%d,\"order_ok\":%d,\"note\":\"%s\"},"
+                         "\"dl\":{\"in_pass\":%d,\"pass_left_s\":%.1f,\"next_in_s\":%.1f,\"queued\":%d,"
+                         "\"queued_bytes\":%d,\"sent\":%d,\"dropped\":%d,\"passes\":%d,\"sent_bytes\":%ld,"
+                         "\"period_s\":%d,\"pass_s\":%d,\"rate\":%d},"
+                         "\"tasks\":[", (now - g.start_ns) / 1e9,
+                         g.advise_only ? "advise" : "active", daemon_pct, g.incidents, g.escalations,
+                         md->names[mi], md->since_ns && now > md->since_ns ? (now - md->since_ns) / 1e9 : 0.0,
+                         md->names[mi][0] && mi == md->safe_mode,
+                         md->wdt_timeout_ns / 1e6, wdt_worst, sc.u, sc.bound, sc.n, sc.order_ok, note,
+                         dl.in_pass, dl.pass_left_s, dl.next_in_s, dl.queued, dl.queued_bytes, dl.sent,
+                         dl.dropped, dl.passes, dl.sent_bytes, g.dl_period_s, g.dl_pass_s, g.dl_rate);
         pthread_mutex_lock(&g.lock);
         int first = 1;
         for (int i = 0; i < OT_MAX_TASKS && o < (int)sizeof(buf) - 600; i++) {
@@ -154,9 +250,11 @@ void *reporter_main(void *arg)
             double p50, p95, max, last;
             task_stats(t, &p50, &p95, &max, &last);
             o += snprintf(buf + o, sizeof(buf) - o,
-                          "%s{\"name\":\"%s\",\"deadline_ms\":%.1f,\"p50\":%.2f,\"p95\":%.2f,\"max\":%.2f,"
+                          "%s{\"name\":\"%s\",\"deadline_ms\":%.1f,\"period_ms\":%.1f,\"critical\":%d,"
+                          "\"prio\":%d,\"run_ms\":%.2f,\"p50\":%.2f,\"p95\":%.2f,\"max\":%.2f,"
                           "\"jobs\":%llu,\"misses\":%llu,\"risk\":%d,\"baselined\":%d,\"fresh\":[",
-                          first ? "" : ",", t->name, t->deadline_ns / 1e6, p50, p95, max,
+                          first ? "" : ",", t->name, t->deadline_ns / 1e6, t->period_ns / 1e6, t->critical,
+                          t->prio, task_run_recent(t, 50), p50, p95, max,
                           (unsigned long long)t->jobs, (unsigned long long)t->misses, t->at_risk,
                           t->baselined);
             for (int k = 0; k < t->nfresh && o < (int)sizeof(buf) - 64; k++)

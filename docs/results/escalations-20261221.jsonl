@@ -1,0 +1,1 @@
+{"type":"escalation","t_ms":245790.5,"t_ns":10982254118736,"incident":0,"why":"watchdog: attitude_ctl has not kicked for 302 ms of 400 ms, reset imminent","requested":1}

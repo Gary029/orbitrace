@@ -1,0 +1,52 @@
+{
+ "runs": 30,
+ "correct": 29,
+ "false_alarms": 0,
+ "platform_stalls": 0,
+ "latency_ms": {
+  "slow-server": {
+   "median": 117.550718,
+   "max": 132.003246,
+   "n": 7
+  },
+  "inversion": {
+   "median": 144.217489,
+   "max": 178.461023,
+   "n": 9
+  },
+  "nav-search": {
+   "median": 561.83844,
+   "max": 1588.98694,
+   "n": 5
+  },
+  "ai-spike": {
+   "median": 87.940738,
+   "max": 97.757115,
+   "n": 6
+  },
+  "drift": {
+   "median": 1000.5730785,
+   "max": 1030.961069,
+   "n": 2
+  }
+ },
+ "confusion": {
+  "slow-server": {
+   "slow_server": 7
+  },
+  "inversion": {
+   "priority_inversion": 9
+  },
+  "nav-search": {
+   "cpu_hog": 2,
+   "self_drift": 3,
+   "missed": 1
+  },
+  "ai-spike": {
+   "cpu_hog": 6
+  },
+  "drift": {
+   "self_drift": 2
+  }
+ }
+}

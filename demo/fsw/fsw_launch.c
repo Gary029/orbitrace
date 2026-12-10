@@ -8,6 +8,7 @@
 #include "fsw.h"
 
 #include <libgen.h>
+#include <pthread.h>
 #include <limits.h>
 #include <signal.h>
 #include <spawn.h>
@@ -22,8 +23,9 @@ extern char **environ;
 
 typedef struct { const char *name; pid_t pid; int restarts; } child_t;
 static child_t kids[] = {
-    { "bus_server", 0, 0 }, { "attitude_ctl", 0, 0 }, { "telemetry_replay", 0, 0 },
-    { "ai_detector", 0, 0 }, { "hk_logger", 0, 0 },
+    { "bus_server", 0, 0 }, { "mode_mgr", 0, 0 }, { "attitude_ctl", 0, 0 },
+    { "nav_filter", 0, 0 }, { "telemetry_replay", 0, 0 }, { "ai_detector", 0, 0 },
+    { "hk_logger", 0, 0 }, { "mem_scrub", 0, 0 },
 };
 #define NKIDS (int)(sizeof(kids) / sizeof(kids[0]))
 
@@ -44,6 +46,30 @@ static pid_t start(child_t *k)
 
 static void on_term(int s) { (void)s; stopping = 1; }
 
+/* Simulated hardware watchdog: if attitude_ctl does not kick it within FSW_WDT_TIMEOUT_NS,
+ * the flight computer resets. Here a "reset" kills every flight process; the supervisor
+ * loop below starts them again (orbitraced, standing in for a separate monitor, survives). */
+static fsw_ctl_t *ctl;
+static void *watchdog(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        struct timespec d = { 0, 10000000L };
+        nanosleep(&d, NULL);
+        uint64_t kick = ctl->wdt_kick_ns, now;
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+        if (!kick || stopping || now < kick || now - kick < FSW_WDT_TIMEOUT_NS) continue;
+        ctl->wdt_resets++;
+        printf("fsw_launch: WATCHDOG RESET #%u: no kick for %.0f ms\n", ctl->wdt_resets, (now - kick) / 1e6);
+        fflush(stdout);
+        ctl->wdt_kick_ns = now + 2000000000ull;   /* boot grace before the next check */
+        for (int i = 0; i < NKIDS; i++) if (kids[i].pid > 0) kill(kids[i].pid, SIGKILL);
+    }
+    return NULL;
+}
+
 int main(int argc, char **argv)
 {
     char self[PATH_MAX];
@@ -51,7 +77,7 @@ int main(int argc, char **argv)
     strncpy(bindir, dirname(self), sizeof(bindir) - 1);
     csv = argc > 1 ? argv[1] : NULL;
 
-    if (!fsw_map(1)) { perror("fsw_map"); return 1; }
+    if (!(ctl = fsw_map(1))) { perror("fsw_map"); return 1; }
     signal(SIGTERM, on_term);
     signal(SIGINT, on_term);
 
@@ -61,6 +87,8 @@ int main(int argc, char **argv)
     }
     printf("fsw_launch: flight software started (%d processes)\n", NKIDS);
     fflush(stdout);
+    pthread_t wd;
+    pthread_create(&wd, NULL, watchdog, NULL);
 
     while (!stopping) {
         int status;

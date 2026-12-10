@@ -17,7 +17,7 @@
 
 #define OT_SHM_NAME     "/orbitrace"
 #define OT_MAGIC        0x4f524254u /* "ORBT" */
-#define OT_VERSION      1u
+#define OT_VERSION      2u
 #define OT_MAX_TASKS    16
 #define OT_RING         256
 #define OT_MAX_LOCKS    8
@@ -60,11 +60,32 @@ typedef struct {
     volatile int32_t  pid, tid;
 } ot_thread_t;
 
+/* Mission modes (safe, nominal, imaging, ...) are defined by the flight software's mode
+ * manager. orbitraced keeps a separate timing baseline per mode, and may ask the mode
+ * manager for its safe mode when containment fails; the mode manager decides. */
+#define OT_MAX_MODES    8
+#define OT_MODE_NAME    16
+
+typedef struct {
+    volatile uint32_t mode;                  /* current mode index */
+    volatile uint32_t seq;                   /* bumped on every change */
+    volatile uint64_t since_ns;
+    volatile uint32_t safe_mode;             /* index the mission calls safe */
+    volatile uint32_t request_seq;           /* orbitraced bumps this to ask for safe mode */
+    char              request_why[96];
+    volatile uint32_t ack_seq;               /* the mode manager echoes request_seq */
+    char              names[OT_MAX_MODES][OT_MODE_NAME];
+    /* Watchdog: the mission's hardware watchdog timeout, and which task kicks it. */
+    volatile uint64_t wdt_timeout_ns;
+    volatile int32_t  wdt_task;              /* task handle, -1 if none */
+} ot_mode_t;
+
 typedef struct {
     uint32_t    magic, version;
     ot_task_t   tasks[OT_MAX_TASKS];
     ot_lock_t   locks[OT_MAX_LOCKS];
     ot_thread_t threads[OT_MAX_THREADS];
+    ot_mode_t   mode;
 } ot_shm_t;
 
 /* Map the region; create=1 creates and zeroes it (orbitraced), else waits up to wait_ms. */
@@ -84,6 +105,12 @@ void ot_lock_acquired(int id);
 void ot_lock_released(int id);
 int  ot_mutex_lock(int id, pthread_mutex_t *m);          /* wait + lock + acquired */
 int  ot_mutex_unlock(int id, pthread_mutex_t *m);
+
+/* Mode manager side. */
+void ot_mode_define(int mode, const char *name, int is_safe);   /* once per mode */
+void ot_mode_set(int mode);
+int  ot_mode_request(char *why, int len);   /* 1 if orbitraced asked for safe mode (and acks it) */
+void ot_wdt_define(int task_handle, uint64_t timeout_ns);       /* who kicks the watchdog */
 
 /* Helpers. */
 uint64_t ot_now_ns(void);                 /* CLOCK_MONOTONIC */

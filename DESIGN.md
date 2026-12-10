@@ -214,8 +214,14 @@ Lane-to-lane vertical arrows in Figure Ink (1.8px), starting at a dot on the wai
 ### Finding
 Each finding starts with a 1.5px Figure Ink rule, then the culprit's name in Display type, a subline ("Finding N · cause · **late task late X ms**" with the lateness in Deadline Red), the probable cause in 600, the numbered wait chain in Secondary Ink, the action line (Containment Green when acted, Secondary Ink when not), metadata in Label type, the small Show button, and the incident report under a Hairline with its source named. Older findings collapse to a disclosure row: bold number in a 36px column, then "cause: culprit".
 
-### Statistics table
-Borderless; headers 12.5px Tertiary Ink, values 14px 600 Figure Ink, 22px right padding per column (12px under 640px).
+### Rate-group table (Table 1)
+A numbered table titled like a figure. A 1px Figure Ink rule above, Hairline under the header row, Faint Hairline between rows; headers 12.5px Tertiary Ink, values 14px right-aligned with tabular figures, task names left in 600 with a "critical" tag in Label type. Rows are ordered by period, fastest first. A critical task at risk turns its row Deadline Red. Beneath, one Caption-type note on utilisation against the rate-monotonic bound; a broken priority order is stated in Deadline Red, in words. Under 640px values do not wrap, and the share and deadline columns and the critical tag drop.
+
+### Space link
+Above Findings. A 44px strip from -60 s to +120 s: Faint Hairline ground, pass windows as Release Blue at 18% with a 1px Release Blue outline, now as a 1.5px Figure Ink rule. One Caption-type line beneath: in pass or not, time left or until the next pass, what waits on board, what has been downlinked. Each finding carries one Label-type line, Release Blue once downlinked ("Downlinked in pass N, X s after detection"), Tertiary Ink while on board.
+
+### Escalation
+Heads the Findings feed for 60 s: a 1.5px Deadline Red rule, "Safe mode requested" in Headline size (19px) 700 Deadline Red, the reason in 600, and a Label-type line stating that the mission's mode manager decides.
 
 ## Do's and Don'ts
 

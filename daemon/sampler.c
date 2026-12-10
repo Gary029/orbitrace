@@ -17,6 +17,13 @@
 
 #define SAMPLE_NS        2000000L
 #define RISK_SHARE       0.70
+/* Self drift: the 10-job CPU-time ratio to baseline must stay above 1.3 for 400 ms and rise
+ * by another 0.25 in that time. The demo's drift fault climbs ~1.0 per second; host noise
+ * on the QEMU guest lifts it to 1.3-1.6 and then stops (campaigns 20261214-16). */
+#define DRIFT_RATIO      1.3
+#define DRIFT_RESET      1.15
+#define DRIFT_RISE       0.25
+#define DRIFT_HOLD_NS    400000000ull
 #define BASELINE_JOBS    800
 #define BLAME_COOLDOWN   300000000ull   /* an investigation takes ~60 ms */
 #define CUSUM_SD_FLOOR   0.5            /* ms: QEMU jitter below this is noise */
@@ -120,7 +127,9 @@ static void add_job(task_state_t *t, double resp, double run, uint64_t rel_ns, u
         t->fresh_ms[t->nfresh++] = resp;
     }
 
-    if (!t->baselined) {
+    if (fin_ns < t->settle_until_ns) {
+        /* a job straddling a mode change belongs to neither baseline */
+    } else if (!t->baselined) {
         t->base_n++;
         double d = resp - t->b_resp_mean;
         t->b_resp_mean += d / t->base_n;
@@ -128,9 +137,15 @@ static void add_job(task_state_t *t, double resp, double run, uint64_t rel_ns, u
         double e = run - t->b_run_mean;
         t->b_run_mean += e / t->base_n;
         t->b_run_m2 += e * (run - t->b_run_mean);
-        if (t->base_n >= BASELINE_JOBS) {
+        /* ~8 s of jobs: 800 for a 100 Hz task, 80 at 10 Hz, at least 30 */
+        uint64_t want = t->period_ns ? 8000000000ull / t->period_ns : BASELINE_JOBS;
+        if (want > BASELINE_JOBS) want = BASELINE_JOBS;
+        if (want < 30) want = 30;
+        if ((uint64_t)t->base_n >= want) {
             t->baselined = 1;
-            printf("orbitraced: baseline %s resp %.2f ms (sd %.2f) run %.2f ms\n", t->name,
+            t->ever_baselined = 1;
+            const char *mn = g.shm->mode.names[t->mode][0] ? g.shm->mode.names[t->mode] : "default";
+            printf("orbitraced: baseline %s [%s] resp %.2f ms (sd %.2f) run %.2f ms\n", t->name, mn,
                    t->b_resp_mean, sqrt(t->b_resp_m2 / t->base_n), t->b_run_mean);
             fflush(stdout);
         }
@@ -141,9 +156,68 @@ static void add_job(task_state_t *t, double resp, double run, uint64_t rel_ns, u
     }
 }
 
+/* Park the current mode's baseline and load the new mode's (empty if never seen). */
+static void switch_mode(task_state_t *t, int mode, uint64_t now)
+{
+    base_t *b = &t->base[t->mode];
+    b->n = t->base_n; b->ok = t->baselined;
+    b->resp_mean = t->b_resp_mean; b->resp_m2 = t->b_resp_m2;
+    b->run_mean = t->b_run_mean; b->run_m2 = t->b_run_m2;
+    b = &t->base[mode];
+    t->base_n = b->n; t->baselined = b->ok;
+    t->b_resp_mean = b->resp_mean; t->b_resp_m2 = b->resp_m2;
+    t->b_run_mean = b->run_mean; t->b_run_m2 = b->run_m2;
+    t->mode = mode;
+    t->cusum = 0;
+    t->drift_since_ns = 0; t->drift_ok = 0;
+    t->n = 0; t->pos = 0;                      /* the recent-jobs window restarts in the new mode */
+    t->settle_until_ns = now + 500000000ull;   /* jobs straddling the switch are not evidence */
+}
+
+/* Platform stalls: the sampler wakes every 2 ms on CPU 0. If it wakes much later, the
+ * whole machine was held up (a hypervisor descheduling the VM, a firmware SMI): every CPU
+ * lost that time, so a deadline missed then has no culprit among the flight tasks. */
+#define STALL_NS 5000000ull
+static void note_stall(uint64_t now)
+{
+    static uint64_t last;
+    if (last && now - last > STALL_NS) {
+        int k = g.nstall++ % OTD_STALLS;
+        g.stall_end_ns[k] = now;
+        g.stall_len_ns[k] = now - last - SAMPLE_NS;
+    }
+    last = now;
+}
+
+/* Watchdog margin. The mission names the task that kicks its hardware watchdog; that
+ * task's last finished job is the last kick. Past 75% of the timeout with no kick, a reset
+ * is close: skip the ladder and ask for safe mode now. Called with g.lock held. */
+static void check_watchdog(uint64_t now)
+{
+    int h = __atomic_load_n(&g.shm->mode.wdt_task, __ATOMIC_ACQUIRE);
+    uint64_t to = g.shm->mode.wdt_timeout_ns;
+    if (h < 0 || h >= OT_MAX_TASKS || !to) return;
+    ot_task_t *st = &g.shm->tasks[h];
+    uint64_t head = __atomic_load_n(&st->head, __ATOMIC_ACQUIRE);
+    if (st->active != 1 || head == 0) return;
+    uint64_t kick = st->ring[(head - 1) % OT_RING].finish_ns;
+    if (now <= kick) return;
+    uint64_t since = now - kick;
+    if (since > g.wdt_worst_ns) g.wdt_worst_ns = since;
+    static uint64_t warned_kick;
+    if (since > to * 3 / 4 && warned_kick != kick) {
+        warned_kick = kick;
+        char why[160];
+        snprintf(why, sizeof(why), "watchdog: %s has not kicked for %.0f ms of %.0f ms, reset imminent",
+                 st->name, since / 1e6, to / 1e6);
+        escalate(0, why);
+    }
+}
+
 static void sample_once(void)
 {
     uint64_t now = ot_now_ns();
+    note_stall(now);
     pthread_mutex_lock(&g.lock);
     watch_threads(now);
     for (int i = 0; i < OT_MAX_TASKS; i++) {
@@ -154,10 +228,12 @@ static void sample_once(void)
             int keep_base = t->active && strcmp(t->name, st->name) == 0;
             task_state_t old = *t;
             memset(t, 0, sizeof(*t));
-            if (keep_base) {                           /* a restart keeps its baseline */
+            if (keep_base) {                           /* a restart keeps its baselines */
                 t->base_n = old.base_n; t->baselined = old.baselined;
                 t->b_resp_mean = old.b_resp_mean; t->b_resp_m2 = old.b_resp_m2;
                 t->b_run_mean = old.b_run_mean; t->b_run_m2 = old.b_run_m2;
+                memcpy(t->base, old.base, sizeof(t->base));
+                t->mode = old.mode; t->ever_baselined = old.ever_baselined;
                 t->jobs = old.jobs; t->misses = old.misses;
             }
             t->active = 1;
@@ -166,6 +242,9 @@ static void sample_once(void)
             t->period_ns = st->period_ns; t->deadline_ns = st->deadline_ns;
             t->last_head = __atomic_load_n(&st->head, __ATOMIC_ACQUIRE);
         }
+        int mode = (int)__atomic_load_n(&g.shm->mode.mode, __ATOMIC_ACQUIRE);
+        if (mode < 0 || mode >= OT_MAX_MODES) mode = 0;
+        if (mode != t->mode) switch_mode(t, mode, now);
         uint64_t head = __atomic_load_n(&st->head, __ATOMIC_ACQUIRE);
         if (head - t->last_head > OT_RING) t->last_head = head - OT_RING;
         double last_resp = -1;
@@ -177,6 +256,28 @@ static void sample_once(void)
             last_resp = resp;
         }
 
+        int settled = now >= t->settle_until_ns;
+        /* Drift is measured against this mode's baseline, or, while that is still being
+         * learned, against the costliest mode learned so far: a mode that legitimately costs
+         * more is a step, and a step does not keep rising, so it cannot confirm as drift. */
+        double fb = 0;
+        if (!t->baselined)
+            for (int m = 0; m < OT_MAX_MODES; m++)
+                if (t->base[m].ok && t->base[m].run_mean > fb) fb = t->base[m].run_mean;
+        if ((t->baselined || fb > 0) && settled && t->n >= 10) {
+            double b = t->baselined ? t->b_run_mean : fb;
+            if (b < 0.05) b = 0.05;
+            double r = task_run_recent(t, 10) / b;
+            if (r < DRIFT_RESET) {
+                t->drift_since_ns = 0; t->drift_ok = 0;
+            } else if (r > DRIFT_RATIO) {
+                if (!t->drift_since_ns) { t->drift_since_ns = now; t->drift_r0 = r; }
+                else if (!t->drift_ok && now - t->drift_since_ns >= DRIFT_HOLD_NS &&
+                         r >= t->drift_r0 + DRIFT_RISE)
+                    t->drift_ok = 1;
+            }
+        }
+
         double dl = t->deadline_ns / 1e6;
         int risk = 0, urgent = 0;
         const char *why = "";
@@ -184,7 +285,8 @@ static void sample_once(void)
         /* The next release of a periodic task is due one period after the last one. */
         uint64_t next_rel = 0;
         if (head > 0) next_rel = st->ring[(head - 1) % OT_RING].release_ns + t->period_ns;
-        if (in_job && (double)(now - st->cur_release_ns) / 1e6 > RISK_SHARE * dl) {
+        uint64_t cur_rel = __atomic_load_n(&st->cur_release_ns, __ATOMIC_ACQUIRE);
+        if (in_job && now > cur_rel && (double)(now - cur_rel) / 1e6 > RISK_SHARE * dl) {
             risk = urgent = 1; why = "in-flight job past 70% of deadline";
         } else if (!in_job && next_rel && now > next_rel &&
                    (double)(now - next_rel) / 1e6 > RISK_SHARE * dl) {
@@ -193,24 +295,24 @@ static void sample_once(void)
             risk = urgent = 1; why = "job not started 70% into its deadline";
         } else if (last_resp > RISK_SHARE * dl) {
             risk = urgent = 1; why = "response past 70% of deadline";
-        } else if (t->baselined) {
-            double sd = sqrt(t->b_resp_m2 / t->base_n);
-            if (sd < CUSUM_SD_FLOOR) sd = CUSUM_SD_FLOOR;
-            double b_run = t->b_run_mean > 0.05 ? t->b_run_mean : 0.05;
-            if (t->cusum > CUSUM_H * sd) {
-                risk = 1; why = "CUSUM shift in response time";
-                t->cusum = 0;                       /* restart the test after each alarm */
-            } else if (t->n >= 10 && task_run_recent(t, 10) > 1.3 * b_run) {
-                risk = 1; why = "own CPU time per job drifting up";
-            }
+        } else if (t->baselined && settled &&
+                   t->cusum > CUSUM_H * fmax(sqrt(t->b_resp_m2 / t->base_n), CUSUM_SD_FLOOR)) {
+            risk = 1; why = "CUSUM shift in response time";
+            t->cusum = 0;                           /* restart the test after each alarm */
+        } else if (t->drift_ok && settled) {
+            risk = 1; why = "own CPU time per job drifting up";
         }
         if (risk) {
-            if (t->baselined) request_blame(i, why, now, urgent);
+            /* Only critical tasks are investigated; the others are monitored and counted.
+             * Deadline checks need no baseline in the current mode, only a first one. */
+            if (t->critical && (t->baselined || (t->ever_baselined && (urgent || t->drift_ok))))
+                request_blame(i, why, now, urgent);
         } else if (last_resp >= 0) {
             t->at_risk = 0;
             if (t->cusum > 0 && last_resp < t->b_resp_mean) t->cusum *= 0.5;
         }
     }
+    check_watchdog(now);
     pthread_mutex_unlock(&g.lock);
 }
 

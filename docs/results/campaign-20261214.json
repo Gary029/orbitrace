@@ -1,12 +1,13 @@
 {
  "runs": 30,
- "correct": 27,
- "false_alarms": 5,
+ "correct": 28,
+ "false_alarms": 4,
+ "platform_stalls": 0,
  "latency_ms": {
   "ai-spike": {
-   "median": 90.372652,
+   "median": 90.23495,
    "max": 160.310568,
-   "n": 9
+   "n": 10
   },
   "slow-server": {
    "median": 94.291759,
@@ -26,8 +27,7 @@
  },
  "confusion": {
   "ai-spike": {
-   "cpu_hog": 9,
-   "missed": 1
+   "cpu_hog": 10
   },
   "slow-server": {
    "slow_server": 4

@@ -2,6 +2,7 @@
  "runs": 30,
  "correct": 25,
  "false_alarms": 1,
+ "platform_stalls": 0,
  "latency_ms": {
   "drift": {
    "median": 421.29011,

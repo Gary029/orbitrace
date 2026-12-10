@@ -2,6 +2,7 @@
  "runs": 30,
  "correct": 30,
  "false_alarms": 1,
+ "platform_stalls": 0,
  "latency_ms": {
   "inversion": {
    "median": 110.6760645,

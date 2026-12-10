@@ -18,66 +18,104 @@ Orbitrace runs **on the QNX target** and makes that diagnosis while the system k
    chain**: blocked in `MsgSend` → to the server's busy thread → blocked on a lock → to the
    lock holder → starved by whichever thread used the CPU. The verdict names the real culprit.
 3. **Contain**: the smallest action on the culprit only: a `SCHED_SPORADIC` CPU budget for a
-   hog, a priority boost for a starved lock holder, a supervised restart for a stuck server.
-   Every action is logged and undone automatically. No reboot.
-4. **Black box**: the kernel tracer runs in ring mode; each incident freezes the last few
+   hog, a priority boost for a starved lock holder, a supervised restart for a stuck server,
+   or a rate-monotonic reorder when a slow rate group outranks a fast one. Every action is
+   logged and undone automatically. No reboot.
+4. **Escalate**: each action is followed up. If the protected task keeps missing deadlines,
+   or the hardware watchdog is about to expire, Orbitrace asks the mission's mode manager for
+   **safe mode**, the way a cFS Health & Safety app would; the mode manager decides.
+5. **Black box**: the kernel tracer runs in ring mode; each incident freezes the last few
    hundred milliseconds into a `.kev` file next to the verdict.
-5. **Ground station + AI analyst**: a live dashboard, and Claude turning each verdict into a
+6. **Store and forward**: on orbit the ground sees the satellite only during passes. Findings
+   wait on board in a severity-ranked queue and go down within the pass's byte budget.
+7. **Ground station + AI analyst**: a live dashboard, and Claude turning each verdict into a
    plain-English incident report with a suggested fix, on the ground, never in the flight path.
+
+It understands how satellite flight software is actually organised: **rate groups** (100 Hz
+control, 10 Hz navigation, 1 Hz housekeeping, background scrubbing), **mission modes** (safe,
+nominal, imaging, downlink) with a separate timing baseline per mode so a mode change is not
+mistaken for a fault, a **hardware watchdog**, and **platform stalls** (when the whole processor
+loses time, no flight task is blamed).
 
 Category: **Developer Tooling & Host Tools** (QNX Global Hackathon 2026).
 
 ## Results (QNX 8.0, QEMU x86_64, KVM, 2 vCPUs)
 
-**Blind fault campaigns: 54 of 60 correct on the current build (two runs of 30), 13 false
-alarms in about 11 minutes of clean time.** `campaign` picks the fault, the moment and the gap
-at random and writes the answer key to a file `orbitraced` never reads; `ground/score.py`
+**Blind fault campaigns on the final build: 58 of 60 correct, 0 false alarms** in about 12
+minutes of fault-free running, with all five faults and the mission timeline cycling through
+nominal, imaging and downlink modes. `campaign` picks the fault, the moment and the gap at
+random and writes the answer key to a file `orbitraced` never reads; `ground/score.py`
 compares afterwards. Every campaign we ran is listed below, including the bad ones.
-
-| Seed | Build | Correct | False alarms | Report |
-| --- | --- | --- | --- | --- |
-| 20261215 | current (per-thread schedule streaming) | 27 / 30 | 8 | [campaign-20261215.md](docs/results/campaign-20261215.md) |
-| 20261214 | current, with a stricter drift threshold we then reverted | 27 / 30 | 5 | [campaign-20261214.md](docs/results/campaign-20261214.md) |
-| 20261213 | before schedule streaming | 30 / 30 | 1 | [campaign-20261213.md](docs/results/campaign-20261213.md) |
-| 20261212 | before the late-start fix | 25 / 30 | 1 | [campaign-20261212.md](docs/results/campaign-20261212.md) |
-| 20261211 | before the CUSUM reset | 28 / 30 | 3 | [campaign-20261211.md](docs/results/campaign-20261211.md) |
-| 20261210 | first build | 29 / 30 | 1 | [campaign-20261210.md](docs/results/campaign-20261210.md) |
-
-The six misses on the current build: two drifts not flagged inside the window (seed 20261214,
-under the stricter threshold), one AI spike not flagged and one called self drift, and two
-slow-server stalls whose cause was not determined.
-Most false alarms are self-drift verdicts on `attitude_ctl` with 1.6 to 5 ms of lateness. The
-QEMU guest's CPU time rises whenever the Windows host is busy, and drift detection reads that
-as the task slowing down. We have not separated host noise from real drift yet.
-
-Per-fault results of the 30/30 run (seed 20261213):
 
 | Fault injected | Correct verdict | Runs correct | Fault start to verdict, median / worst |
 | --- | --- | --- | --- |
-| AI spike (prio 52 thread bursts 14 ms) | CPU hog: `ai_preproc` | 6 / 6 | 89 / 121 ms |
-| Pathfinder inversion (`PTHREAD_PRIO_NONE` lock) | priority inversion: `hk_logger`, pre-empted by `ai_detector` | 8 / 8 | 111 / 124 ms |
-| Slow server (stall inside `bus_server`) | slow server: `bus_server` | 11 / 11 | 80 / 92 ms |
-| Drift (critical task's own work grows) | self drift: `attitude_ctl` | 5 / 5 | 419 / 428 ms |
+| AI spike (prio 52 thread bursts 14 ms) | CPU hog: `ai_preproc` | 6 / 6 | 82 / 146 ms |
+| Pathfinder inversion (`PTHREAD_PRIO_NONE` lock) | priority inversion: `hk_logger`, pre-empted by `ai_detector` | 20 / 20 | 124 / 348 ms |
+| Slow server (stall inside `bus_server`) | slow server: `bus_server` | 10 / 10 | 86 / 97 ms |
+| Drift (critical task's own work grows) | self drift: `attitude_ctl` | 12 / 12 | 948 / 1287 ms |
+| Star tracker lost (`nav_filter` 25 ms search) | CPU hog `nav_filter` with the rate-monotonic fix, or self drift `nav_filter` | 10 / 12 | 564 / 1092 ms |
 
-Latency includes the fault taking effect (the next burst, wake-up or request) and the 70%
-risk threshold; drift is detected as it ramps.
+Seeds 20261220 (28/30) and 20261221 (30/30). Latency includes the fault taking effect (the
+next burst, wake-up or request) and the 70% risk threshold. Drift must be confirmed as still
+rising for 400 ms before it is called drift, which is why it takes about a second.
 
-The early campaigns found real bugs: a CUSUM detector that never reset and rate-limited real
-faults, and a demo task that hid late starts by skipping to the newest release, plus an
-Orbitrace blind spot for jobs held off the CPU before they start (now "job not started 70%
-into its deadline"). Answer keys, verdicts and reports for every seed are in `docs/results/`.
+**Escalation, observed in seed 20261221.** A Pathfinder inversion pushed `attitude_ctl` 297 ms
+late. Orbitrace boosted the lock holder and, seeing 302 ms without a watchdog kick out of
+400 ms, asked the mode manager for safe mode. The watchdog never fired.
+
+**Both misses** are a star tracker loss within 30 s of an earlier one. The first reorder of
+`nav_filter` was still in force, so `attitude_ctl` was not hurt, and `nav_filter` still met its
+own 100 ms deadline: Orbitrace reported nothing. Arguably right, but it is a miss by the key.
+
+| Seed | Build | Correct | False alarms | Report |
+| --- | --- | --- | --- | --- |
+| 20261221 | final | 30 / 30 | 0 | [campaign-20261221.md](docs/results/campaign-20261221.md) |
+| 20261220 | final | 28 / 30 | 0 | [campaign-20261220.md](docs/results/campaign-20261220.md) |
+| 20261219 | modes, rate groups, downlink; before two drift and clock fixes | 27 / 30 | 1 | [campaign-20261219.md](docs/results/campaign-20261219.md) |
+| 20261218 | same | 29 / 30 | 0 | [campaign-20261218.md](docs/results/campaign-20261218.md) |
+| 20261217 | modes and rate groups added | 29 / 30 | 1 | [campaign-20261217.md](docs/results/campaign-20261217.md) |
+| 20261216 | drift must keep rising (first version) | 26 / 30 | 3 | [campaign-20261216.md](docs/results/campaign-20261216.md) |
+| 20261215 | per-thread schedule streaming | 30 / 30 | 5 | [campaign-20261215.md](docs/results/campaign-20261215.md) |
+| 20261214 | same, stricter drift threshold (reverted) | 28 / 30 | 4 | [campaign-20261214.md](docs/results/campaign-20261214.md) |
+| 20261213 | before schedule streaming | 30 / 30 | 1 | [campaign-20261213.md](docs/results/campaign-20261213.md) |
+| 20261212 | before the late-start fix | 25 / 30 | 1 | [campaign-20261212.md](docs/results/campaign-20261212.md) |
+| 20261211 | before the CUSUM reset | 28 / 30 | 1 | [campaign-20261211.md](docs/results/campaign-20261211.md) |
+| 20261210 | first build | 30 / 30 | 0 | [campaign-20261210.md](docs/results/campaign-20261210.md) |
+
+**How a verdict is matched to a fault.** A verdict belongs to a run when its evidence window
+(from the risk being raised to the verdict, about 80 ms of samples) overlaps the fault window
+(start to end + 1 s). We first matched on the detection instant alone; that miscounted
+investigations that began on a VM timing bump just before a fault and then sampled the fault.
+All twelve seeds above are scored with the same rule; it moved some up (20261215: 27 to 30)
+and one down (20261216: 29 to 26). [`tools/clkskew`](tools/clkskew.c) ruled out the other
+suspect: the two CPUs' clocks agree to 0.02 ms.
+
+What the campaigns taught us, each fixed in the build:
+- a CUSUM detector that never reset and rate-limited real faults;
+- a demo task that hid late starts by skipping to the newest release, and an Orbitrace
+  blind spot for jobs held off the CPU before they start (now "job not started 70% into its
+  deadline");
+- host noise on the QEMU guest read as drift (5 to 8 false alarms per campaign): drift must
+  now stay above 1.3 times baseline for 400 ms *and keep rising*;
+- one dedupe memory shared by all tasks, so findings on two tasks defeated it;
+- an unsigned wrap when the monitor on CPU 0 read the clock a few microseconds "before" a job
+  stamped its start on CPU 1;
+- a priority reorder undone at every tick by message-driven priority (see QNX features).
+
+Answer keys, verdicts, escalations and reports for every seed are in `docs/results/`.
 
 | Measurement | Result | How |
 | --- | --- | --- |
 | Heartbeat, `ot_job_begin` + `ot_job_end` | 491 ns per job | `tools/otbench`, 1 000 000 iterations |
 | Lock registry overhead | +27 ns per lock/unlock (25 to 52 ns) | `tools/otbench` |
-| Monitor CPU | 5.3% of one core over a 349 s campaign with schedule streaming and 57 incidents (2.2% before streaming); it runs on CPU 0, the flight software on CPU 1 | `orbictl status`, process CPU-time clock |
+| Monitor CPU | 2.1% and 3.0% of one core over the two final campaigns (354 s and 361 s, 33 and 36 incidents), with schedule streaming; it runs on CPU 0, the flight software on CPU 1 | `orbictl status`, process CPU-time clock |
+| Clock agreement between CPUs | CPU 1 minus CPU 0: -0.019 ms mean over 50 samples, idle | `tools/clkskew` |
 | Every QNX mechanism used | 9 / 9 probe checks pass | [docs/results/2026-12-10-qemu-probe.txt](docs/results/2026-12-10-qemu-probe.txt) |
 | Codelab program | 75 deadline misses in 683 jobs with `PTHREAD_PRIO_NONE`; 0 in 809 with `PTHREAD_PRIO_INHERIT` | `docs/codelab/inversion.c` |
 
 ### The ground station
 
-![Ground station held on a priority-inversion finding: Figure 1 shows the 250 ms schedule with the wait chain drawn from attitude_ctl through bus_server to hk_logger, which ai_detector pre-empts](docs/dashboard.png)
+![Ground station held on a "star tracker lost" finding: nav_filter, a 10 Hz task ranked above the 100 Hz attitude loop, ran ahead of it; Orbitrace reordered it below attitude_ctl. Table 1 lists the rate groups; the space link shows the finding waiting on board for the next pass](docs/dashboard.png)
 
 The dashboard draws the live system the way real-time papers draw a schedule: one lane per
 flight thread, built from each thread's CPU-time clock (`ClockId(pid, tid)`) sampled every 2 ms,
@@ -92,11 +130,21 @@ its typeface, TeX Gyre Heros (GUST Font License), is served by the ground statio
 
 On the target, the demo flight software runs on CPU 1 and the monitor on CPU 0:
 
-- **Flight software (CPU 1):** `attitude_ctl` (prio 50, 10 ms period) calls `bus_server` by
-  `MsgSend` every job. `bus_server` guards its telemetry store with `telemetry_lock`, a
-  `PTHREAD_PRIO_NONE` mutex it shares with `hk_logger` (prio 10). `ai_detector` (prio 30, with a
-  prio 52 pre-processing thread) and `telemetry_replay` (prio 35) share the CPU.
-  `fsw_launch` starts all five and restarts any that dies.
+- **Flight software (CPU 1), in rate groups like a cFS schedule:**
+
+  | Process | Rate | Prio | Role |
+  | --- | --- | --- | --- |
+  | `attitude_ctl` | 100 Hz | 50 FIFO | control loop, critical; kicks the watchdog; 1.0 to 2.4 ms per job by mode |
+  | `nav_filter` | 10 Hz | 55 FIFO | navigation filter, critical; ranked *above* the 100 Hz loop, a rate-monotonic mistake that only shows when the star tracker loses lock |
+  | `bus_server` | on request | 48 FIFO | `MsgSend` server for the telemetry store, guarded by `telemetry_lock` (`PTHREAD_PRIO_NONE`) |
+  | `mode_mgr` | 50 Hz | 40 FIFO | mission modes: nominal 30 s, imaging 12 s, nominal 20 s, downlink 12 s; commands safe mode |
+  | `telemetry_replay` | 10 Hz | 35 RR | feeds telemetry into the store |
+  | `ai_detector` | continuous | 30 RR (+52) | payload anomaly model; off in safe mode |
+  | `hk_logger` | 1 Hz | 10 RR | housekeeping, shares `telemetry_lock` |
+  | `mem_scrub` | 50 Hz | 5 RR | EDAC memory scrub, background |
+
+  `fsw_launch` starts them, restarts any that dies, and plays the hardware watchdog: no kick
+  from `attitude_ctl` for 400 ms resets the flight software.
 - **Heartbeats:** each job calls `ot_job_begin`/`ot_job_end`, which write into the shared
   memory region `/orbitrace`; wrapped locks record their holder and waiters there too.
 - **Monitor (CPU 0):** `orbitraced` reads the job rings every 2 ms (sampler, prio 60), walks
@@ -108,8 +156,8 @@ On the target, the demo flight software runs on CPU 1 and the monitor on CPU 0:
 | Part | Path | What it is |
 | --- | --- | --- |
 | Heartbeat library | [`lib/liborbitrace`](lib/liborbitrace) | `ot_job_begin/end`, lock registry, shared memory `/orbitrace` |
-| Daemon | [`daemon/`](daemon) | `sampler.c` detect · `blame.c` wait-chain walk · `actuate.c` contain · `report.c` black box, UDP, command channel |
-| Demo flight software | [`demo/fsw`](demo/fsw) | 5 processes + `fsw_launch` supervisor + `fsw_inject` |
+| Daemon | [`daemon/`](daemon) | `sampler.c` detect, per-mode baselines, watchdog, platform stalls · `blame.c` wait-chain walk, rate-monotonic check · `actuate.c` contain and escalate · `report.c` black box, schedulability, UDP, command channel · `downlink.c` store and forward |
+| Demo flight software | [`demo/fsw`](demo/fsw) | 8 processes in 3 rate groups + `fsw_launch` supervisor and watchdog + `fsw_inject` |
 | Tools | [`tools/`](tools) | `orbictl` (QNX named channel), `campaign` (blind fault campaign), `otbench` (library cost), `thrcpu` (one thread's CPU share) |
 | Ground | [`ground/`](ground) | `server.py` dashboard, `analyst.py` Claude incident reports, `score.py` campaign scoring |
 | Probe | [`probe/`](probe) | day-1 check of every QNX mechanism used |
@@ -122,6 +170,7 @@ On the target, the demo flight software runs on CPU 1 and the monitor on CPU 0:
 | `devctl(DCMD_PROC_TIDSTATUS)` thread state, `priority` vs `real_priority`, `blocked.connect.pid` | [`daemon/procinfo.c`](daemon/procinfo.c), [`daemon/blame.c`](daemon/blame.c) | Who is blocked on whom, for any thread, from user space |
 | Per-thread CPU-time clocks `ClockId(pid, tid)` | [`daemon/procinfo.c`](daemon/procinfo.c) | CPU used by every thread during the late window |
 | Message passing: `name_attach`, `MsgSend`/`MsgReceive`, pulses with priority | [`demo/fsw/bus_server.c`](demo/fsw/bus_server.c), [`demo/fsw/attitude_ctl.c`](demo/fsw/attitude_ctl.c), [`tools/orbictl.c`](tools/orbictl.c) | Waits through servers are kernel-visible, so blame can follow them |
+| Message-driven priority | [`demo/fsw/nav_filter.c`](demo/fsw/nav_filter.c) | Learned the hard way: a thread woken by a timer pulse runs at the *pulse's* priority, so a `SchedSet` reorder of a pulse-driven thread is undone at its next tick. Orbitrace's follow-up caught it (the task kept missing) and escalated |
 | `SchedSet()` with `SCHED_SPORADIC` budgets and priority boosts | [`daemon/actuate.c`](daemon/actuate.c) | Containment without killing or rebooting |
 | Kernel tracer in ring mode (`tracelogger -r`, `TraceEvent`) | [`daemon/report.c`](daemon/report.c) | Always-on black box, frozen per incident |
 | Runmask pinning `ThreadCtl(_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT)` | [`lib/liborbitrace/orbitrace.c`](lib/liborbitrace/orbitrace.c) | Monitor on CPU 0, flight software on CPU 1 |
@@ -171,7 +220,14 @@ recorded with the template; the Claude path needs credentials on the ground mach
 
 - Measured on QEMU with KVM, not flight hardware; detection thresholds are relative to each
   task's learned baseline, so they adapt, but absolute numbers will differ on a real board.
-- The four demo faults are injected by us; the blind campaign hides which one and when.
+- The five demo faults are injected by us; the blind campaign hides which one and when.
+- The demo flight software models a satellite's rate groups, modes and watchdog; it is not
+  real flight code. The mission timeline and the ground passes are compressed (modes last
+  12 to 30 s, a 25 s pass every 90 s at 9.6 kbit/s) so a 6-minute campaign exercises them.
+- In seed 20261217, capping `ai_preproc` did not stop `attitude_ctl`'s misses within a second
+  and Orbitrace escalated to safe mode. A later manual check showed the cap applied (the
+  thread ran under its sporadic budget at priority 5); why misses continued that time is not
+  explained.
 - Wait chains are followed through message passing and through locks that use the
   liborbitrace wrappers (semaphores and `PTHREAD_PRIO_NONE` mutexes have no kernel-visible
   owner). Kernel-only waits (interrupts, page faults) are reported as "unknown".

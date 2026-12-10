@@ -1,12 +1,19 @@
 /*
  * fsw.h - shared definitions for the Orbitrace demo flight software.
  *
- * Five processes model a small satellite's flight software, pinned to CPU 1:
- *   attitude_ctl      prio 50 FIFO  10 ms period, the protected critical task
+ * Eight processes model a small satellite's flight software, pinned to CPU 1, in three
+ * rate groups (100 Hz, 10 Hz, 1 Hz) plus background work, as a cFS-style schedule would:
+ *   nav_filter        prio 55 FIFO  10 Hz navigation filter (star tracker + gyro); its
+ *                                   priority is ABOVE the 100 Hz loop, a rate-monotonic
+ *                                   ordering mistake that only shows when its job grows
+ *   attitude_ctl      prio 50 FIFO  100 Hz control loop, the protected critical task;
+ *                                   kicks the hardware watchdog
  *   bus_server        prio 48 FIFO  message-passing server owning the telemetry store
  *   telemetry_replay  prio 35 RR    feeds OPS-SAT (or synthetic) telemetry every 100 ms
- *   ai_detector       prio 30 RR    anomaly model; a preproc thread at prio 52
- *   hk_logger         prio 10 RR    housekeeping log once a second; shares the store lock
+ *   ai_detector       prio 30 RR    payload anomaly model; a preproc thread at prio 52
+ *   hk_logger         prio 10 RR    1 Hz housekeeping; shares the store lock
+ *   mem_scrub         prio 5  RR    background EDAC memory scrub, 1 ms every 20 ms
+ *   mode_mgr          prio 40 FIFO  mission modes (safe, nominal, imaging, downlink)
  *
  * The store lock is a process-shared mutex created with PTHREAD_PRIO_NONE: like the
  * Mars Pathfinder bus mutex, it gives no priority inheritance.
@@ -31,12 +38,19 @@ enum fsw_fault {
     FAULT_INVERSION,    /* logger holds the store lock while the AI worker runs flat out */
     FAULT_SLOW_SERVER,  /* bus_server stalls 15 ms inside each request */
     FAULT_DRIFT,        /* attitude_ctl's own computation grows 100% per second */
+    FAULT_NAV_SEARCH,   /* star tracker lost lock: nav_filter runs a 25 ms full-sky search */
     FAULT_COUNT
 };
 
 static const char *const fsw_fault_names[FAULT_COUNT] = {
-    "none", "ai-spike", "inversion", "slow-server", "drift"
+    "none", "ai-spike", "inversion", "slow-server", "drift", "nav-search"
 };
+
+/* Mission modes, defined by mode_mgr. Work per job changes with the mode. */
+enum fsw_mode { MODE_SAFE = 0, MODE_NOMINAL, MODE_IMAGING, MODE_DOWNLINK, MODE_COUNT };
+static const char *const fsw_mode_names[MODE_COUNT] = { "safe", "nominal", "imaging", "downlink" };
+
+#define FSW_WDT_TIMEOUT_NS 400000000ull   /* hardware watchdog: attitude_ctl must kick every 400 ms */
 
 typedef struct {
     uint32_t          magic;
@@ -52,6 +66,9 @@ typedef struct {
     uint32_t          telem_row;
     float             anomaly_score;
     uint32_t          jobs_done;
+    volatile int32_t  mode;             /* enum fsw_mode, written by mode_mgr */
+    volatile uint64_t wdt_kick_ns;      /* attitude_ctl's last watchdog kick */
+    volatile uint32_t wdt_resets;
 } fsw_ctl_t;
 
 /* Bus protocol (message types above the QNX I/O range). */

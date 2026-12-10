@@ -12,9 +12,16 @@
 #define OTD_WIN        128      /* jobs kept per task for statistics */
 #define OTD_MAXTHR     768      /* threads in one system snapshot */
 #define OTD_CHAIN      6
-#define OTD_TXT        160
+#define OTD_TXT        200
 
 /* ---------- per-task detection state (sampler) ---------- */
+/* A timing baseline, learned separately for each mission mode: imaging legitimately
+ * costs the attitude loop more CPU than nominal, and that is not drift. */
+typedef struct {
+    int      n, ok;
+    double   resp_mean, resp_m2, run_mean, run_m2;
+} base_t;
+
 typedef struct {
     int      active;
     char     name[OT_NAME_LEN];
@@ -24,10 +31,20 @@ typedef struct {
     double   resp_ms[OTD_WIN], run_ms[OTD_WIN];
     int      n, pos;
     uint64_t jobs, misses;
-    /* baseline (Welford) */
+    /* baseline (Welford) of the CURRENT mode; other modes are parked in base[] */
     int      base_n, baselined;
     double   b_resp_mean, b_resp_m2, b_run_mean, b_run_m2;
+    base_t   base[OT_MAX_MODES];
+    int      mode;                /* the mode the fields above belong to */
+    int      ever_baselined;      /* deadline checks run from the first baseline on */
+    uint64_t settle_until_ns;     /* statistical tests pause briefly after a mode change */
+    int      prio;                /* current real priority, refreshed by the reporter */
     double   cusum;
+    /* Drift is confirmed only when the CPU time per job stays high AND keeps rising:
+     * a busy VM host makes it bump up and stop, a growing workload keeps climbing. */
+    uint64_t drift_since_ns;     /* when the 10-job ratio first went above DRIFT_RATIO */
+    double   drift_r0;           /* the ratio at that moment */
+    int      drift_ok;           /* confirmed drift, read by blame */
     int      at_risk;
     char     risk_reason[48];
     uint64_t last_blame_ns;
@@ -67,7 +84,7 @@ typedef struct {
 /* ---------- verdicts ---------- */
 enum cause {
     CAUSE_UNKNOWN = 0, CAUSE_CPU_HOG, CAUSE_PRIORITY_INVERSION, CAUSE_SLOW_SERVER,
-    CAUSE_LOCK_HOLDER, CAUSE_SELF_DRIFT, CAUSE_COUNT
+    CAUSE_LOCK_HOLDER, CAUSE_SELF_DRIFT, CAUSE_PLATFORM_STALL, CAUSE_COUNT
 };
 extern const char *const cause_names[CAUSE_COUNT];
 
@@ -90,6 +107,9 @@ typedef struct {
     char     chain[OTD_CHAIN][OTD_TXT];
     char     action[OTD_TXT];
     char     blackbox[64];
+    int      rm_fix;                /* culprit outranks a shorter-period task: reorder */
+    int      rm_prio;               /* the priority rate-monotonic order gives the culprit */
+    char     mode[OT_MODE_NAME];    /* mission mode at detection */
 } verdict_t;
 
 /* ---------- global state ---------- */
@@ -112,7 +132,22 @@ typedef struct {
     /* ground link */
     char            ground_ip[64];
     int             ground_port;
+    /* platform stalls seen by the sampler (ring) */
+#define OTD_STALLS 32
+    uint64_t        stall_end_ns[OTD_STALLS], stall_len_ns[OTD_STALLS];
+    int             nstall;
+    /* watchdog: longest time without a kick since the last report */
+    uint64_t        wdt_worst_ns;
+    int             escalations;
+    /* space link: pass every dl_period_s, lasting dl_pass_s, at dl_rate bytes/s */
+    int             dl_period_s, dl_pass_s, dl_rate;
 } g_t;
+
+typedef struct {
+    int    in_pass, queued, queued_bytes, sent, dropped, passes;
+    long   sent_bytes;
+    double pass_left_s, next_in_s;
+} dl_state_t;
 extern g_t g;
 
 /* sampler.c */
@@ -127,17 +162,24 @@ int   proc_name(int pid, char *buf, int len);
 void  thr_label(int pid, int tid, char *buf, int len);
 uint64_t thr_cpu_ns(int pid, int tid);
 
+/* downlink.c */
+void  downlink_config(int period_s, int pass_s, int rate);
+void  downlink_queue(int sev, int incident, const char *json_body);
+void  downlink_step(uint64_t now, dl_state_t *st, void (*send)(const char *));
+
 /* blame.c */
 void *blamer_main(void *arg);
 
 /* actuate.c */
 void  actuate(verdict_t *v);
+void  escalate(int incident, const char *why);   /* ask the mode manager for safe mode */
 void *undo_main(void *arg);
 int   undo_all(void);
 
 /* report.c */
 void  report_init(void);
 void  report_verdict(verdict_t *v);
+void  report_escalation(int incident, const char *why, int requested);
 void *reporter_main(void *arg);
 void *blackbox_main(void *arg);
 void  blackbox_request(int incident, char *name_out, int len);

@@ -1,0 +1,19 @@
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> safe: watchdog: attitude_ctl has not kicked for 302 ms of 400 ms, reset imminent
+mode_mgr: -> nominal: safe hold over, timeline resumes
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline

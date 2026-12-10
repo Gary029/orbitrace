@@ -73,7 +73,11 @@ FIXES = {
     "self_drift": "Profile the late task: its own computation is growing; check inputs and "
                   "algorithm complexity.",
     "unknown": "Inspect the black box trace around the incident in the QNX System Profiler.",
+    "platform_stall": "No flight software change: the processor itself lost time. Check the "
+                      "hypervisor or board firmware (SMIs, power management) for latency spikes.",
 }
+RM_FIX = ("Give the shorter-period task the higher priority (rate-monotonic order). The culprit's "
+          "longer period should rank below the task it starved; then its long jobs cannot block it.")
 
 
 def template(v):
@@ -86,13 +90,18 @@ def template(v):
         "slow_server": f'{v["late_task"]} was blocked waiting for a reply from {culprit}, which was stalled.',
         "lock_holder": f'{v["late_task"]} waited on a lock held by {culprit}.',
         "self_drift": f'{v["late_task"]} itself is taking longer per job; no other thread is to blame.',
+        "platform_stall": f'{v["late_task"]} missed its deadline while the whole machine stalled; '
+                          'no flight thread is to blame.',
     }.get(v["cause"], f'{v["late_task"]} was late; the cause could not be determined.')
+    rm = v.get("rm_fix")
+    if rm:
+        summary += f' {culprit} has a longer period than {v["late_task"]} but a higher priority.'
     return {
         "summary": summary,
         "timeline": [e.split(": ", 1)[1] for e in ev[:4]],
-        "root_cause": v["cause"].replace("_", " "),
+        "root_cause": v["cause"].replace("_", " ") + (" (rate-monotonic order broken)" if rm else ""),
         "evidence_refs": [e.split(":")[0] for e in ev[:3]],
-        "suggested_fix": FIXES.get(v["cause"], FIXES["unknown"]),
+        "suggested_fix": RM_FIX if rm else FIXES.get(v["cause"], FIXES["unknown"]),
         "confidence": "medium",
         "agrees_with_orbitrace": True,
         "source": "template (no Claude credentials)",

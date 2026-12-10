@@ -36,21 +36,29 @@ int main(int argc, char **argv)
     snprintf(path, sizeof(path), "/data/orbitrace/campaign/answers-%u.csv", seed);
     FILE *f = fopen(path, "w");
     if (!f) { perror(path); return 1; }
-    fprintf(f, "run,fault,start_ns,end_ns\n");
+    fprintf(f, "run,fault,start_ns,end_ns,mode\n");
     printf("campaign: %d blind runs, seed %u, answer key %s\n", runs, seed, path);
 
-    const int faults[] = { FAULT_AI_SPIKE, FAULT_INVERSION, FAULT_SLOW_SERVER, FAULT_DRIFT };
+    const int faults[] = { FAULT_AI_SPIKE, FAULT_INVERSION, FAULT_SLOW_SERVER, FAULT_DRIFT,
+                           FAULT_NAV_SEARCH };
+    const int nfaults = (int)(sizeof(faults) / sizeof(faults[0]));
     for (int r = 1; r <= runs; r++) {
         sleep_ms(6000 + rand() % 4000);               /* clean gap, random length */
-        int fault = faults[rand() % 4];
+        /* Safe mode switches the payload off, so a payload fault would have nothing to
+         * act on: wait for the mode manager to leave safe mode (recorded in the key). */
+        int waited = 0;
+        while (c->mode == MODE_SAFE && waited < 30000) { sleep_ms(200); waited += 200; }
+        int fault = faults[rand() % nfaults];
         uint64_t now = ot_now_ns();
         c->fault = FAULT_NONE;
         c->fault_start_ns = now;
         c->fault_until_ns = now + FAULT_MS * 1000000ull;
         __atomic_add_fetch(&c->fault_seq, 1, __ATOMIC_RELEASE);
         __atomic_store_n(&c->fault, fault, __ATOMIC_RELEASE);
-        fprintf(f, "%d,%s,%llu,%llu\n", r, fsw_fault_names[fault], (unsigned long long)now,
-                (unsigned long long)(now + FAULT_MS * 1000000ull));
+        int m = c->mode;
+        fprintf(f, "%d,%s,%llu,%llu,%s\n", r, fsw_fault_names[fault], (unsigned long long)now,
+                (unsigned long long)(now + FAULT_MS * 1000000ull),
+                m >= 0 && m < MODE_COUNT ? fsw_mode_names[m] : "?");
         fflush(f);
         printf("run %d/%d injected\n", r, runs);  /* the fault name is not shown */
         fflush(stdout);

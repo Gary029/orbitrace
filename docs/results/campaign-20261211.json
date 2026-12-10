@@ -1,7 +1,8 @@
 {
  "runs": 30,
  "correct": 28,
- "false_alarms": 3,
+ "false_alarms": 1,
+ "platform_stalls": 0,
  "latency_ms": {
   "ai-spike": {
    "median": 245.120754,
@@ -19,8 +20,8 @@
    "n": 9
   },
   "inversion": {
-   "median": 209.836465,
-   "max": 336.672426,
+   "median": 201.370169,
+   "max": 230.654361,
    "n": 5
   }
  },
@@ -36,7 +37,8 @@
   },
   "inversion": {
    "priority_inversion": 5,
-   "missed": 2
+   "missed": 1,
+   "unknown": 1
   }
  }
 }

@@ -3,6 +3,7 @@
  *   worker  (prio 30 RR): inference, 7 ms of CPU then 3 ms idle (70% duty)
  *   preproc (prio 52 FIFO): sensor pre-processing, 0.3 ms every 20 ms
  * Faults: ai-spike makes preproc burst 14 ms; inversion makes the worker run flat out.
+ * Modes: off in safe mode; preproc does 0.8 ms per frame while imaging.
  */
 #include "fsw.h"
 #include "orbitrace.h"
@@ -29,7 +30,10 @@ static void *preproc(void *arg)
     ot_set_prio(SCHED_FIFO, 52);
     ot_thread_name("ai_preproc");
     for (;;) {
-        ot_spin_cpu_ns(fsw_fault_active(c, FAULT_AI_SPIKE) ? 14000000ull : 300000ull);
+        /* Safe mode switches the payload off. Imaging pre-processes frames (0.8 ms). */
+        if (c->mode != MODE_SAFE)
+            ot_spin_cpu_ns(fsw_fault_active(c, FAULT_AI_SPIKE) ? 14000000ull
+                           : c->mode == MODE_IMAGING ? 800000ull : 300000ull);
         sleep_ns(20000000L);
     }
     return NULL;
@@ -49,6 +53,7 @@ int main(void)
     double mean[FSW_NVALS] = { 0 }, var[FSW_NVALS] = { 0 };
     double v[FSW_NVALS] = { 0 };
     for (;;) {
+        if (c->mode == MODE_SAFE) { sleep_ns(50000000L); continue; }   /* payload off */
         /* Snapshot telemetry if the store is free (else reuse the last snapshot),
          * then score it with an exponentially weighted z-score. */
         if (pthread_mutex_trylock(&c->store_lock) == 0) {

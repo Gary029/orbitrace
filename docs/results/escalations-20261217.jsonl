@@ -1,0 +1,1 @@
+{"type":"escalation","t_ms":126217.4,"t_ns":9239938066053,"incident":13,"why":"incident 13: attitude_ctl missed 20 more deadlines in 1 s after \"capped ai_preproc to a 1 ms / 10 ms sporadic budget for 8 s\"","requested":1}

@@ -1,0 +1,21 @@
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> safe: incident 13: attitude_ctl missed 20 more deadlines in 1 s after "capped ai_preproc to a 1 ms / 
+mode_mgr: -> nominal: safe hold over, timeline resumes
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline

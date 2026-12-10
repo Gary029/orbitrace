@@ -1,6 +1,7 @@
 /*
  * orbitraced - live timing forensics for QNX 8.0.
- * Usage: orbitraced [-g ground_ip[:port]] [-a]      (-a = advise only)
+ * Usage: orbitraced [-g ground_ip[:port]] [-a] [-v] [-P period_s:pass_s[:bytes_per_s]]
+ *   -a advise only, -v log every investigation, -P space-link pass schedule (default 90:25:1200)
  * Runs as root, pinned to CPU 0, at priorities above the flight software.
  */
 #include "orbitraced.h"
@@ -23,16 +24,22 @@ int main(int argc, char **argv)
 {
     snprintf(g.ground_ip, sizeof(g.ground_ip), "192.168.122.1");
     g.ground_port = 5555;
+    downlink_config(90, 25, 1200);
     int opt;
-    while ((opt = getopt(argc, argv, "g:av")) != -1) {
+    while ((opt = getopt(argc, argv, "g:avP:")) != -1) {
         if (opt == 'a') g.advise_only = 1;
         else if (opt == 'v') g.verbose = 1;
+        else if (opt == 'P') {          /* -P period_s:pass_s[:bytes_per_s] */
+            int per = 0, pass = 0, rate = 0;
+            sscanf(optarg, "%d:%d:%d", &per, &pass, &rate);
+            downlink_config(per, pass, rate);
+        }
         else if (opt == 'g') {
             char *colon = strchr(optarg, ':');
             if (colon) { *colon = 0; g.ground_port = atoi(colon + 1); }
             snprintf(g.ground_ip, sizeof(g.ground_ip), "%s", optarg);
         } else {
-            fprintf(stderr, "usage: orbitraced [-g ip[:port]] [-a]\n");
+            fprintf(stderr, "usage: orbitraced [-g ip[:port]] [-a] [-v] [-P pass_period_s:pass_s[:bytes_per_s]]\n");
             return 2;
         }
     }

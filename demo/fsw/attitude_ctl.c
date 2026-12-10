@@ -1,7 +1,10 @@
 /*
- * attitude_ctl - the critical 10 ms control loop.
- * Each job: read telemetry from bus_server, compute the control law (~1.5 ms CPU),
- * write the command back. Released by a periodic timer pulse.
+ * attitude_ctl - the critical 100 Hz control loop.
+ * Each job: read telemetry from bus_server, compute the control law, write the command
+ * back, and kick the hardware watchdog. Released by a periodic timer pulse.
+ * The control law's cost depends on the mission mode: coarse sun pointing in safe mode
+ * (1.0 ms), nominal (1.5 ms), antenna tracking in downlink (1.8 ms), fine pointing with
+ * jitter compensation while imaging (2.4 ms).
  */
 #include "fsw.h"
 #include "orbitrace.h"
@@ -20,6 +23,8 @@
 #define WORK_NS      1500000ull
 #define PULSE_TICK  (_PULSE_CODE_MINAVAIL + 1)
 
+static const uint64_t work_by_mode[MODE_COUNT] = { 1000000ull, 1500000ull, 2400000ull, 1800000ull };
+
 static int bus_connect(void)
 {
     for (;;) {
@@ -35,6 +40,7 @@ int main(void)
     fsw_ctl_t *c = fsw_map(0);
     if (!c) { perror("fsw_map"); return 1; }
     int h = ot_task_register("attitude_ctl", PERIOD_NS, DEADLINE_NS, 1);
+    ot_wdt_define(h, FSW_WDT_TIMEOUT_NS);
 
     int chid = ChannelCreate(_NTO_CHF_PRIVATE);
     int self = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
@@ -74,12 +80,14 @@ int main(void)
             coid = bus_connect();
         }
 
-        /* Control law: fixed work, which grows under the drift fault. */
-        uint64_t work = WORK_NS;
+        /* Control law: work set by the mission mode, growing under the drift fault. */
+        int mode = c->mode;
+        uint64_t base = work_by_mode[mode >= 0 && mode < MODE_COUNT ? mode : MODE_NOMINAL];
+        uint64_t work = base;
         if (fsw_fault_active(c, FAULT_DRIFT)) {
             if (!drift_since) drift_since = now;
             double secs = (double)(now - drift_since) / 1e9;
-            work = (uint64_t)((double)WORK_NS * (1.0 + secs)); /* +100% per second */
+            work = (uint64_t)((double)base * (1.0 + secs)); /* +100% per second */
             if (work > 9 * WORK_NS) work = 9 * WORK_NS;
         } else {
             drift_since = 0;
@@ -95,6 +103,7 @@ int main(void)
             coid = bus_connect();
         }
         ot_job_end(h);
+        c->wdt_kick_ns = ot_now_ns();      /* kick the (simulated) hardware watchdog */
 
         /* Fell a period or more behind: the skipped releases were missed; realign. */
         uint64_t end = ot_now_ns();

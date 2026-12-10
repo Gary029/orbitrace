@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sched.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/neutrino.h>
@@ -78,9 +79,10 @@ ot_shm_t *ot_map(int create, int wait_ms)
     close(fd);
     if (p == MAP_FAILED) return NULL;
     ot_shm_t *s = p;
-    if (create && s->magic != OT_MAGIC) {
+    if (create && (s->magic != OT_MAGIC || s->version != OT_VERSION)) {
         memset(s, 0, sizeof(*s));
         s->version = OT_VERSION;
+        s->mode.wdt_task = -1;
         __atomic_store_n(&s->magic, OT_MAGIC, __ATOMIC_RELEASE);
     }
     return s;
@@ -235,4 +237,41 @@ int ot_mutex_unlock(int id, pthread_mutex_t *m)
 {
     ot_lock_released(id);
     return pthread_mutex_unlock(m);
+}
+
+/* ---------- mode manager side ---------- */
+
+void ot_mode_define(int mode, const char *name, int is_safe)
+{
+    if (ot_attach() == -1 || mode < 0 || mode >= OT_MAX_MODES) return;
+    strncpy(g_shm->mode.names[mode], name, OT_MODE_NAME - 1);
+    if (is_safe) g_shm->mode.safe_mode = (uint32_t)mode;
+}
+
+void ot_mode_set(int mode)
+{
+    if (ot_attach() == -1 || mode < 0 || mode >= OT_MAX_MODES) return;
+    ot_mode_t *m = &g_shm->mode;
+    if (m->mode == (uint32_t)mode && m->seq) return;
+    m->since_ns = ot_now_ns();
+    __atomic_store_n(&m->mode, (uint32_t)mode, __ATOMIC_RELEASE);
+    __atomic_add_fetch(&m->seq, 1, __ATOMIC_RELEASE);
+}
+
+int ot_mode_request(char *why, int len)
+{
+    if (ot_attach() == -1) return 0;
+    ot_mode_t *m = &g_shm->mode;
+    uint32_t r = __atomic_load_n(&m->request_seq, __ATOMIC_ACQUIRE);
+    if (r == m->ack_seq) return 0;
+    if (why && len > 0) snprintf(why, (size_t)len, "%s", m->request_why);
+    __atomic_store_n(&m->ack_seq, r, __ATOMIC_RELEASE);
+    return 1;
+}
+
+void ot_wdt_define(int task_handle, uint64_t timeout_ns)
+{
+    if (ot_attach() == -1) return;
+    g_shm->mode.wdt_timeout_ns = timeout_ns;
+    __atomic_store_n(&g_shm->mode.wdt_task, task_handle, __ATOMIC_RELEASE);
 }

@@ -47,17 +47,35 @@
   .riskword.on { color: var(--risk); }
   .riskword.miss { color: var(--miss); }
   canvas { display: block; width: 100%; border: 1px solid var(--ink); background: var(--paper); }
-  #sched { height: 330px; }
+  #sched { height: 400px; }
   #resp { height: 150px; }
   figcaption { font-size: 13px; color: var(--ink-2); margin-top: 8px; max-width: 110ch; }
   figcaption b { color: var(--ink); }
   .key { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; white-space: nowrap; }
   .sw { display: inline-block; width: 14px; height: 12px; }
 
-  table.nums { border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-  table.nums td, table.nums th { padding: 3px 22px 3px 0; text-align: left; }
-  table.nums th { font-weight: 400; color: var(--ink-3); font-size: 12.5px; }
-  table.nums td { font-weight: 600; }
+  table.rg { border-collapse: collapse; width: 100%; font-size: 14px; border-top: 1px solid var(--ink); }
+  table.rg th { font-weight: 400; color: var(--ink-3); font-size: 12.5px; text-align: right;
+                padding: 6px 0 4px 14px; border-bottom: 1px solid var(--rule); }
+  table.rg td { text-align: right; padding: 4px 0 4px 14px; border-bottom: 1px solid var(--rule-2); }
+  table.rg th:first-child, table.rg td:first-child { text-align: left; padding-left: 0; }
+  table.rg td:first-child { font-weight: 600; }
+  table.rg td { white-space: nowrap; }
+  table.rg td.free { color: var(--ink-3); text-align: left; font-weight: 400; }
+  table.rg tr.bad td { color: var(--miss); }
+  table.rg td .crit { font-weight: 400; color: var(--ink-3); font-size: 12.5px; margin-left: 6px; }
+  .rgnote { font-size: 13px; color: var(--ink-2); margin: 8px 0 0; max-width: 110ch; }
+  .rgnote b { color: var(--ink); font-weight: 600; }
+  .rgnote .bad { color: var(--miss); font-weight: 600; }
+  .link-panel { margin-bottom: 18px; }
+  #pass { height: 44px; }
+  .dlline { font-size: 13px; color: var(--ink-2); margin: 6px 0 0; }
+  .dlline b { color: var(--ink); font-weight: 600; }
+  .dl { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+  .dl.down { color: var(--release); }
+  .esc { border-top: 1.5px solid var(--miss); padding: 10px 0 12px; }
+  .esc .fwho { color: var(--miss); font-size: 19px; }
+  .safe-on { color: var(--miss) !important; }
 
   .controls { display: grid; grid-template-columns: auto auto 1fr; gap: 28px; align-items: start;
               border-top: 1px solid var(--rule); padding-top: 10px; }
@@ -116,8 +134,10 @@
     .top { gap: 6px 18px; }
     .top, .figs, aside { padding-left: 16px; padding-right: 16px; }
     .fighead h2 { font-size: 18px; }
-    #sched { height: 320px; }
-    table.nums td, table.nums th { padding-right: 12px; }
+    #sched { height: 400px; }
+    table.rg th, table.rg td { padding-left: 8px; }
+    table.rg td { white-space: nowrap; }
+    table.rg .opt, table.rg td .crit { display: none; }
   }
 </style>
 </head>
@@ -125,7 +145,9 @@
 <header class="top">
   <div class="name">Orbitrace<span>ground station</span></div>
   <div class="stat link lost" id="linkbox">Link <b id="target">waiting for data</b></div>
-  <div class="stat">Mode <b id="mode">-</b></div>
+  <div class="stat">Mission <b id="satmode">-</b></div>
+  <div class="stat">Orbitrace <b id="mode">-</b></div>
+  <div class="stat">Watchdog <b id="wdt">-</b></div>
   <div class="stat">Incidents <b id="incidents">0</b></div>
   <div class="stat">Monitor CPU <b id="dcpu">-</b></div>
   <div class="stat">Up <b id="uptime">-</b></div>
@@ -154,10 +176,16 @@
     <figure>
       <div class="fighead"><h2>Figure 2. attitude_ctl response time per job, last 20 s</h2></div>
       <canvas id="resp" aria-label="Response time per job"></canvas>
-      <table class="nums" aria-label="attitude_ctl statistics">
-        <tr><th>p50</th><th>p95</th><th>max, last 128 jobs</th><th>deadline</th><th>jobs</th><th>misses</th></tr>
-        <tr><td id="p50">-</td><td id="p95">-</td><td id="max">-</td><td id="dl">-</td><td id="jobs">-</td><td id="miss">-</td></tr>
+    </figure>
+
+    <figure>
+      <div class="fighead"><h2>Table 1. Rate groups on CPU 1</h2></div>
+      <table class="rg" aria-label="Rate groups">
+        <thead><tr><th>Task</th><th>Period</th><th>Prio</th><th>CPU per job</th><th class="opt">Share of CPU</th>
+          <th>p95 response</th><th class="opt">Deadline</th><th>Misses</th></tr></thead>
+        <tbody id="rgrows"><tr><td colspan="8" class="free">waiting for orbitraced</td></tr></tbody>
       </table>
+      <p class="rgnote" id="rgnote"></p>
     </figure>
 
     <div class="controls">
@@ -168,6 +196,7 @@
           <button class="fault" data-f="inversion" type="button">Pathfinder inversion</button>
           <button class="fault" data-f="slow-server" type="button">Slow server</button>
           <button class="fault" data-f="drift" type="button">Drift</button>
+          <button class="fault" data-f="nav-search" type="button">Star tracker lost</button>
         </div>
         <div id="injectlog"></div>
         <p class="note">Runs <code>fsw_inject</code> on the target over ssh. Orbitrace is not told which fault was injected.</p>
@@ -188,6 +217,11 @@
   </section>
 
   <aside>
+    <section class="link-panel" aria-label="Space link">
+      <h2>Space link</h2>
+      <canvas id="pass" aria-label="Ground passes"></canvas>
+      <p class="dlline" id="dlline">-</p>
+    </section>
     <h2>Findings</h2>
     <div id="feed"><div class="empty">No findings yet. Every job has met its deadline.</div></div>
   </aside>
@@ -200,7 +234,8 @@ const C = { ink: '#111315', ink2: '#4a5057', ink3: '#6b7178', rule: '#d9dcdf', r
 const FONT = '"TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-serif';
 const font = (size, weight = 400) => `${weight} ${size}px ${FONT}`;
 const CAUSE = { cpu_hog: 'CPU hog', priority_inversion: 'Priority inversion', slow_server: 'Slow server',
-                lock_holder: 'Lock holder', self_drift: 'Self drift', unknown: 'Cause not determined' };
+                lock_holder: 'Lock holder', self_drift: 'Self drift', platform_stall: 'Platform stall',
+                unknown: 'Cause not determined' };
 const SCHED_MS = 250, KEEP_MS = 20000, RESP_MS = 20000, SPORADIC = 4;
 
 let nowMs = 0, frozenAt = null, lastRx = 0, target = null, tick = null;
@@ -229,12 +264,6 @@ function addTick(m) {
   if (a) {
     spans.push(...(a.spans || []));
     if (spans.length && spans[0][1] < cut) spans = spans.filter(s => s[1] > cut);
-    $('p50').textContent = a.p50.toFixed(2) + ' ms';
-    $('p95').textContent = a.p95.toFixed(2) + ' ms';
-    $('max').textContent = a.max.toFixed(2) + ' ms';
-    $('dl').textContent = a.deadline_ms.toFixed(0) + ' ms';
-    $('jobs').textContent = a.jobs.toLocaleString('en-US');
-    $('miss').textContent = a.misses.toLocaleString('en-US');
     const last = spans[spans.length - 1], lastLate = last && last[1] - last[0] > a.deadline_ms;
     liveRisk = [!a.baselined ? 'learning baseline' : lastLate ? 'deadline missed' : a.risk ? 'deadline at risk' : 'all jobs within budget',
                 lastLate ? ' miss' : a.risk ? ' on' : ''];
@@ -249,10 +278,85 @@ function addTick(m) {
   cpuAvg = cpuAvg === null ? m.daemon_cpu : cpuAvg + 0.02 * (m.daemon_cpu - cpuAvg);
   $('dcpu').textContent = cpuAvg.toFixed(1) + ' %';
   $('uptime').textContent = fmtUp(m.t);
+  if (m.sat) {
+    const sm = m.sat.mode || '-';
+    $('satmode').textContent = sm ? sm[0].toUpperCase() + sm.slice(1) + ` (${Math.round(m.sat.since_s)} s)` : '-';
+    $('satmode').className = m.sat.safe ? 'safe-on' : '';
+  }
+  if (m.wdt && m.wdt.timeout_ms) {
+    wdtWorst = Math.max(wdtWorst * 0.97, m.wdt.worst_ms);       // decays over ~3 s
+    $('wdt').textContent = `${Math.round(wdtWorst)} of ${m.wdt.timeout_ms} ms`;
+    $('wdt').className = wdtWorst > m.wdt.timeout_ms * 0.5 ? 'safe-on' : '';
+  }
+  renderRateGroups(m);
+  dlState = m.dl || null;
   const lk = m.locks || [];
   $('locks').innerHTML = lk.length ? lk.map(l => `<tr><td>${esc(l.name)}</td>` +
     (l.holder ? `<td>held by <b>${esc(l.holder)}</b></td>` : '<td class="free">free</td>') + '</tr>').join('')
     : '<tr><td class="free">none registered</td></tr>';
+}
+
+let wdtWorst = 0, dlState = null, escalations = [];
+const downlinked = new Map();   // incident -> {pass, waited_s}
+
+function fmtMs(x) { return x >= 100 ? x.toFixed(0) + ' ms' : x >= 10 ? x.toFixed(1) + ' ms' : x.toFixed(2) + ' ms'; }
+
+// Table 1: one row per registered periodic task, fastest rate group first.
+let rgKey = '';
+function renderRateGroups(m) {
+  const ts = (m.tasks || []).filter(t => t.period_ms).sort((a, b) => a.period_ms - b.period_ms);
+  if (!ts.length) return;
+  const rows = ts.map(t => {
+    const share = 100 * t.run_ms / t.period_ms, bad = t.risk && t.critical;
+    return `<tr${bad ? ' class="bad"' : ''}><td>${esc(t.name)}${t.critical ? '<span class="crit">critical</span>' : ''}</td>` +
+      `<td>${t.period_ms >= 1000 ? (t.period_ms / 1000) + ' s' : t.period_ms + ' ms'}</td><td>${t.prio}</td>` +
+      `<td>${fmtMs(t.run_ms)}</td><td class="opt">${share.toFixed(1)} %</td><td>${fmtMs(t.p95)}</td>` +
+      `<td class="opt">${t.deadline_ms >= 1000 ? (t.deadline_ms / 1000) + ' s' : t.deadline_ms + ' ms'}</td>` +
+      `<td>${t.misses.toLocaleString('en-US')}</td></tr>`;
+  }).join('');
+  if (rows !== rgKey) { $('rgrows').innerHTML = rows; rgKey = rows; }
+  const s = m.sched;
+  if (s && s.n) {
+    const u = (100 * s.u).toFixed(1), b = (100 * s.bound).toFixed(0);
+    const note = `Utilisation of these ${s.n} tasks: <b>${u} %</b> of CPU 1, against the rate-monotonic bound of ` +
+      `${b} % for ${s.n} tasks (Liu &amp; Layland). ` +
+      (s.order_ok ? 'Critical tasks follow rate-monotonic order: a shorter period has the higher priority.'
+                  : `<span class="bad">Priority order is not rate-monotonic: ${esc(s.note)}.</span> ` +
+                    'Harmless while that task is short; a long job will make the faster task miss.');
+    if ($('rgnote').innerHTML !== note) $('rgnote').innerHTML = note;
+  }
+}
+
+// The space link: pass windows as a strip, -60 s to +120 s around now.
+function drawPass() {
+  const c = $('pass');
+  if (!c) return;
+  const [g, W, H] = fit(c);
+  g.clearRect(0, 0, W, H);
+  const d = dlState;
+  if (!d || !d.period_s) return;
+  const span = 180, t0 = -60, x = s => W * (s - t0) / span, top = 4, h = H - 22;
+  // the pass currently open, or the next one, located from now
+  const startNext = d.in_pass ? -(d.pass_s - d.pass_left_s) : d.next_in_s;
+  g.fillStyle = C.rule2; g.fillRect(0, top, W, h);
+  for (let k = -3; k <= 3; k++) {
+    const s = startNext + k * d.period_s;
+    const xa = x(s), xb = x(s + d.pass_s);
+    if (xb < 0 || xa > W) continue;
+    g.fillStyle = 'rgba(31,95,174,0.18)'; g.fillRect(Math.max(0, xa), top, Math.min(W, xb) - Math.max(0, xa), h);
+    g.strokeStyle = C.rel; g.lineWidth = 1; g.strokeRect(Math.max(0, xa) + .5, top + .5, Math.min(W, xb) - Math.max(0, xa) - 1, h - 1);
+  }
+  g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x(0), top - 2); g.lineTo(x(0), top + h + 2); g.stroke();
+  g.font = font(12); g.fillStyle = C.ink3; g.textBaseline = 'alphabetic';
+  g.textAlign = 'left'; g.fillText('-60 s', 0, H - 4);
+  g.textAlign = 'center'; g.fillText('now', x(0), H - 4);
+  g.textAlign = 'right'; g.fillText('+120 s', W, H - 4);
+  const line = d.in_pass
+    ? `<b>In pass</b>, ${Math.round(d.pass_left_s)} s left at ${(d.rate * 8 / 1000).toFixed(1)} kbit/s. `
+    : `<b>No contact</b>, next pass in ${Math.round(d.next_in_s)} s. `;
+  const txt = line + `On board: <b>${d.queued}</b> record${d.queued === 1 ? '' : 's'} (${d.queued_bytes} B). ` +
+    `Downlinked ${d.sent} in ${d.passes} pass${d.passes === 1 ? '' : 'es'}` + (d.dropped ? `, ${d.dropped} dropped (queue full)` : '') + '.';
+  if ($('dlline').innerHTML !== txt) $('dlline').innerHTML = txt;
 }
 
 // The word beside Figure 1 describes what the figure shows: the live state, or the held moment.
@@ -517,6 +621,7 @@ function sentence(v) {
     case 'self_drift': return `${v.late_task} itself is taking longer per job.`;
     case 'cpu_hog': return `${v.culprit} used the CPU ahead of ${v.late_task}.`;
     case 'slow_server': return `${v.culprit} stalled while ${v.late_task} waited for its reply.`;
+    case 'platform_stall': return `The whole machine stalled: Orbitrace's own sampler on the other CPU lost the same time.`;
     default: return v.culprit ? `${v.culprit} delayed ${v.late_task}.` : 'The delay could not be attributed to a thread.';
   }
 }
@@ -531,7 +636,8 @@ function findingHtml(v) {
     <p class="cause">Probable cause: ${esc(sentence(v))}</p>
     <ol>${(v.chain || []).map(c => `<li>${esc(c)}</li>`).join('')}</ol>
     <div class="act ${acted ? '' : 'adv'}">${acted ? 'Action: ' : 'No action: '}${esc(v.action)}</div>
-    <div class="meta">Verdict ${v.blame_ms.toFixed(0)} ms after the risk was raised, ${v.agree} of ${v.samples} samples agree. Trigger: ${esc(v.reason)}. Black box: ${esc(v.blackbox)}.</div>
+    <div class="meta">${v.sat_mode ? `Mission mode ${esc(v.sat_mode)}. ` : ''}Verdict ${v.blame_ms.toFixed(0)} ms after the risk was raised, ${v.agree} of ${v.samples} samples agree. Trigger: ${esc(v.reason)}. Black box: ${esc(v.blackbox)}.</div>
+    ${dlHtml(v.incident)}
     <button class="show" type="button" data-inc="${v.incident}">Show in Figure 1</button>
     ${r ? `<div class="report"><div class="src">Incident report, ${esc(r.source)}</div>
       <div>${esc(r.summary)}</div><div class="fix"><b>Suggested fix:</b> ${esc(r.suggested_fix)}</div>
@@ -540,13 +646,32 @@ function findingHtml(v) {
   </div>`;
 }
 
+// Whether this finding has reached the ground over the space link yet.
+function dlHtml(inc) {
+  const d = downlinked.get(inc);
+  if (d) return `<div class="dl down">Downlinked in pass ${d.pass}, ${Math.round(d.waited_s)} s after detection.</div>`;
+  if (!dlState) return '';
+  return `<div class="dl">On board, waiting for the space link${dlState.in_pass ? ' (sending now)' : `: next pass in ${Math.round(dlState.next_in_s)} s`}.</div>`;
+}
+
+// An escalation from the last 60 s heads the feed: containment failed, or the watchdog was close.
+function escHtml() {
+  const e = escalations[escalations.length - 1];
+  if (!e || nowMs - e.t_ms > 60000) return '';
+  return `<div class="esc"><div class="fsub">Escalation at ${Math.round((e.t_ms - nowMs) / 1000)} s</div>
+    <div class="fwho">${e.requested ? 'Safe mode requested' : 'Safe mode advised (advise only)'}</div>
+    <p class="cause">${esc(e.why)}</p>
+    <div class="meta">Orbitrace asks; the mission's mode manager decides and commands safe mode.</div></div>`;
+}
+
 function renderFeed() {
-  if (!verdicts.length) return;
+  const top = escHtml();
+  if (!verdicts.length) { if (top) $('feed').innerHTML = top; return; }
   const vs = verdicts.slice().reverse(), open = openVerdict(), SHOW = 12;
   // the newest finding, then the 12 before it (plus the open one if it is older); the rest are counted
   const older = vs.slice(1).filter((v, i) => i < SHOW || v === open);
   const hidden = vs.length - 1 - older.length;
-  $('feed').innerHTML = findingHtml(vs[0]) + older.map(v =>
+  $('feed').innerHTML = top + findingHtml(vs[0]) + older.map(v =>
     `<details class="old"${v === open && v !== vs[0] ? ' open' : ''}><summary><b>${v.incident}</b><span>${CAUSE[v.cause] || esc(v.cause)}: ${esc(v.cause === 'self_drift' ? v.late_task : v.culprit || 'not determined')}</span></summary>${findingHtml(v)}</details>`).join('') +
     (hidden > 0 ? `<p class="more">${hidden} earlier finding${hidden > 1 ? 's' : ''} in verdicts.jsonl on the target and at /api/state.</p>` : '');
   $('feed').querySelectorAll('button.show').forEach(b => b.onclick = () => showFinding(+b.dataset.inc));
@@ -611,6 +736,8 @@ async function init() {
     const s = await (await fetch('/api/state')).json();
     target = s.target; reports = s.reports || {};
     for (const m of s.recent || []) addTick(m);
+    for (const d of s.downlinked || []) noteDownlink(d);
+    escalations = s.escalations || [];
     for (const v of s.verdicts || []) addVerdict(v);
     // #latest or #finding-N opens the page held on that finding (useful for links and recordings)
     const h = location.hash.match(/^#(latest|finding-(\d+))$/);
@@ -623,16 +750,24 @@ async function init() {
     if (m.type === 'tick') addTick(m);
     else if (m.type === 'reset') {
       verdicts = []; reports = {}; spans = []; lanes.clear(); openInc = null; setFrozen(null);
+      escalations = []; downlinked.clear();
       $('feed').innerHTML = '<div class="empty">orbitraced restarted. No findings yet.</div>';
     } else if (m.type === 'verdict') addVerdict(m);
     else if (m.type === 'report') { reports[m.incident] = m.report; renderFeed(); }
+    else if (m.type === 'escalation') { escalations.push(m); renderFeed(); }
+    else if (m.type === 'downlink') { noteDownlink(m); renderFeed(); }
   };
+  // "next pass in N s" on queued findings counts down
+  setInterval(() => { if (verdicts.some(v => !downlinked.has(v.incident))) renderFeed(); }, 5000);
   setInterval(async () => {
     linkState();
     if (lastRx && !target) { try { target = (await (await fetch('/api/state')).json()).target; } catch (e) {} }
   }, 1000);
 }
-function frame() { drawSched(); drawResp(); requestAnimationFrame(frame); }
+function noteDownlink(d) {
+  if (d.rec && d.rec.kind === 'finding') downlinked.set(d.rec.i, { pass: d.pass, waited_s: d.waited_s });
+}
+function frame() { drawSched(); drawResp(); drawPass(); requestAnimationFrame(frame); }
 init(); requestAnimationFrame(frame);
 </script>
 </body>

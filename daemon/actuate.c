@@ -34,6 +34,68 @@ static action_t acts[MAX_ACTIONS];
 static pthread_mutex_t act_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t last_restart_ns;
 
+/* ---------- escalation ladder ----------
+ * Rung 1-3 are the actions above (cap, boost, restart; or reorder). Each action is
+ * followed up: if the protected task still misses FOLLOW_MISSES deadlines within
+ * FOLLOW_NS after it, containment failed and orbitraced asks the mission's mode manager
+ * for safe mode (rung 4). The watchdog check in the sampler can jump straight to rung 4. */
+#define FOLLOW_NS      1000000000ull
+#define FOLLOW_MISSES  5
+#define ESCALATE_GAP   20000000000ull   /* one safe-mode request per 20 s at most */
+typedef struct { int used, task, incident; uint64_t misses0, t0; char what[OTD_TXT]; } follow_t;
+static follow_t follows[8];
+static uint64_t last_escalation_ns;
+
+void escalate(int incident, const char *why)
+{
+    uint64_t now = ot_now_ns();
+    if (last_escalation_ns && now - last_escalation_ns < ESCALATE_GAP) return;
+    last_escalation_ns = now;
+    g.escalations++;
+    ot_mode_t *m = &g.shm->mode;
+    int can = !g.advise_only && m->names[m->safe_mode][0];
+    if (can && m->mode != m->safe_mode) {
+        snprintf(m->request_why, sizeof(m->request_why), "%s", why);
+        __atomic_add_fetch(&m->request_seq, 1, __ATOMIC_RELEASE);
+    }
+    report_escalation(incident, why, can);
+}
+
+static void follow_up(verdict_t *v)
+{
+    for (int i = 0; i < 8; i++) {
+        if (follows[i].used) continue;
+        follows[i].used = 1;
+        follows[i].task = v->task;
+        follows[i].incident = v->incident;
+        follows[i].t0 = ot_now_ns();
+        pthread_mutex_lock(&g.lock);
+        follows[i].misses0 = g.tasks[v->task].misses;
+        pthread_mutex_unlock(&g.lock);
+        snprintf(follows[i].what, sizeof(follows[i].what), "%s", v->action);
+        return;
+    }
+}
+
+static void check_follow_ups(uint64_t now)
+{
+    for (int i = 0; i < 8; i++) {
+        follow_t *f = &follows[i];
+        if (!f->used || now - f->t0 < FOLLOW_NS) continue;
+        f->used = 0;
+        pthread_mutex_lock(&g.lock);
+        uint64_t more = g.tasks[f->task].misses - f->misses0;
+        char name[OT_NAME_LEN];
+        snprintf(name, sizeof(name), "%s", g.tasks[f->task].name);
+        pthread_mutex_unlock(&g.lock);
+        if (more < FOLLOW_MISSES) continue;            /* contained */
+        char why[200];
+        snprintf(why, sizeof(why), "incident %d: %s missed %llu more deadlines in 1 s after \"%.80s\"",
+                 f->incident, name, (unsigned long long)more, f->what);
+        escalate(f->incident, why);
+    }
+}
+
 static int is_critical(int pid)
 {
     for (int i = 0; i < OT_MAX_TASKS; i++)
@@ -72,7 +134,10 @@ static void restore(action_t *a)
 void actuate(verdict_t *v)
 {
     if (g.advise_only) { snprintf(v->action, sizeof(v->action), "advise only (mode)"); return; }
-    if (v->culprit_pid <= 0 || is_critical(v->culprit_pid)) {
+    /* A rate-monotonic reorder only moves the culprit below the task it starves; it keeps
+     * all of its CPU, so it is allowed even when the culprit is itself critical. */
+    int reorder = v->cause == CAUSE_CPU_HOG && v->rm_fix;
+    if (v->culprit_pid <= 0 || (!reorder && is_critical(v->culprit_pid))) {
         snprintf(v->action, sizeof(v->action), v->culprit_pid > 0 ? "advise only (culprit is critical)"
                                                                   : "advise only");
         return;
@@ -90,7 +155,20 @@ void actuate(verdict_t *v)
         memset(a, 0, sizeof(*a));
         a->pid = v->culprit_pid; a->tid = v->culprit_tid; a->kind = v->cause;
         snprintf(a->who, sizeof(a->who), "%s", v->culprit);
-        if (save_sched(a) == 0) {
+        int saved = save_sched(a) == 0;
+        if (saved && reorder) {
+            struct sched_param p;
+            memset(&p, 0, sizeof(p));
+            p.sched_priority = v->rm_prio;
+            if (SchedSet(a->pid, a->tid, a->orig_policy, &p) == 0) {
+                a->used = 1; a->until_ns = now + 30000000000ull;
+                snprintf(v->action, sizeof(v->action),
+                         "reordered %s from prio %d to %d, below the shorter-period %s, for 30 s",
+                         v->culprit, a->orig.sched_priority, v->rm_prio, v->late_task);
+            } else {
+                snprintf(v->action, sizeof(v->action), "SchedSet failed: %s", strerror(errno));
+            }
+        } else if (saved) {
             struct sched_param p;
             memset(&p, 0, sizeof(p));
             p.sched_priority = a->orig.sched_priority;
@@ -156,6 +234,9 @@ void actuate(verdict_t *v)
         snprintf(v->action, sizeof(v->action), "advise only");
         break;
     }
+    if (!strncmp(v->action, "capped", 6) || !strncmp(v->action, "boosted", 7) ||
+        !strncmp(v->action, "restarted", 9) || !strncmp(v->action, "reordered", 9))
+        follow_up(v);
     pthread_mutex_unlock(&act_lock);
     printf("orbitraced: incident %d: %s -> %s; %s\n", v->incident, v->late_task, v->culprit, v->action);
     fflush(stdout);
@@ -187,6 +268,7 @@ void *undo_main(void *arg)
                              g.shm->locks[a->lock].holder_tid == a->tid);
             if (released || now >= a->until_ns) restore(a);
         }
+        check_follow_ups(now);
         pthread_mutex_unlock(&act_lock);
     }
     return NULL;

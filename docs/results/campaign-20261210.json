@@ -1,7 +1,8 @@
 {
  "runs": 30,
- "correct": 29,
- "false_alarms": 1,
+ "correct": 30,
+ "false_alarms": 0,
+ "platform_stalls": 0,
  "latency_ms": {
   "slow-server": {
    "median": 747.619825,
@@ -14,9 +15,9 @@
    "n": 10
   },
   "inversion": {
-   "median": 1020.185322,
+   "median": 934.807821,
    "max": 1436.417001,
-   "n": 6
+   "n": 7
   },
   "drift": {
    "median": 1062.1095169999999,
@@ -32,8 +33,7 @@
    "cpu_hog": 10
   },
   "inversion": {
-   "priority_inversion": 6,
-   "missed": 1
+   "priority_inversion": 7
   },
   "drift": {
    "self_drift": 6
