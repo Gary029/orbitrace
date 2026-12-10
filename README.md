@@ -216,11 +216,26 @@ check with `/data/orbitrace/bin/orbictl status`. Reproduce the results table:
 the dashboard uses a fixed template, so nothing depends on the network. The results above were
 recorded with the template; the Claude path needs credentials on the ground machine.
 
+## Related work
+
+Every building block here is published or shipping: deadline supervision (AUTOSAR Watchdog
+Manager, NASA Copilot and R2U2), wait-chain and critical-path analysis from kernel traces
+(Giraldeau & Dagenais, Trace Compass, `rtla timerlat`), sporadic servers (Sprunt, Sha &
+Lehoczky), restart managers (QNX HAM) and hierarchical FDIR (cFS Health & Safety, F´ Health,
+ESA SAVOIR). What Orbitrace adds is the closed loop, live on a QNX 8.0 target: classify the
+root cause by following message-passing and lock chains, pick the containment that fits that
+cause, follow it up, and escalate. Detection tools report; restart tools act on symptoms; trace
+tools explain offline. Sources and the comparison, with what we could not verify marked as
+such: [docs/prior-art.md](docs/prior-art.md).
+
 ## Honest limits
 
 - Measured on QEMU with KVM, not flight hardware; detection thresholds are relative to each
   task's learned baseline, so they adapt, but absolute numbers will differ on a real board.
-- The five demo faults are injected by us; the blind campaign hides which one and when.
+- The five demo faults are injected by us; the blind campaign hides which one and when. The
+  campaigns are self-run on synthetic faults: 58/60 has a 95% Wilson interval of about 89 to 99%.
+- Figure 3's pointing comes from a simple two-axis rigid-body model fed with the real job
+  timings, not from attitude sensors; the orbit is schematic and compressed.
 - The demo flight software models a satellite's rate groups, modes and watchdog; it is not
   real flight code. The mission timeline and the ground passes are compressed (modes last
   12 to 30 s, a 25 s pass every 90 s at 9.6 kbit/s) so a 6-minute campaign exercises them.

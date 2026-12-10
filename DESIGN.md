@@ -217,6 +217,12 @@ Each finding starts with a 1.5px Figure Ink rule, then the culprit's name in Dis
 ### Rate-group table (Table 1)
 A numbered table titled like a figure. A 1px Figure Ink rule above, Hairline under the header row, Faint Hairline between rows; headers 12.5px Tertiary Ink, values 14px right-aligned with tabular figures, task names left in 600 with a "critical" tag in Label type. Rows are ordered by period, fastest first. A critical task at risk turns its row Deadline Red. Beneath, one Caption-type note on utilisation against the rate-monotonic bound; a broken priority order is stated in Deadline Red, in words. Under 640px values do not wrap, and the share and deadline columns and the critical tag drop.
 
+### Figure 3, orbit and pointing (3D)
+three.js, drawn as a technical drawing, not a render: white ground, Paper faces, 1px Figure Ink edges, Hairline latitude and longitude lines on an Earth that occludes its own back lines; no lights, shadows, gloss or glow. Solar panels carry Figure 1's diagonal hatch. Release Blue marks what is commanded or in contact: the contact arc (a tube, 30% opacity out of contact, full in contact), the dashed link to the ground station, the dashed commanded boresight and the requirement circle. Labels are Canvas text on a 4px Paper halo. Exaggeration is always stated in words ("rotation drawn ×40"). Under 640px the two views stack.
+
+### Motion
+Motion explains a change of state and never loops for attention. Figure 1 and Figure 2 slide to a held moment over 420ms (ease-out cubic); a new finding or escalation arrives once (260ms, opacity and 6px rise); colour changes take 220ms; the contact arc and the requirement circle ease over 250 to 300ms; the pointing marker follows a 140ms exponential ease; the Earth turns slowly while live and stops when held. prefers-reduced-motion removes all of it.
+
 ### Space link
 Above Findings. A 44px strip from -60 s to +120 s: Faint Hairline ground, pass windows as Release Blue at 18% with a 1px Release Blue outline, now as a 1.5px Figure Ink rule. One Caption-type line beneath: in pass or not, time left or until the next pass, what waits on board, what has been downlinked. Each finding carries one Label-type line, Release Blue once downlinked ("Downlinked in pass N, X s after detection"), Tertiary Ink while on board.
 

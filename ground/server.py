@@ -25,6 +25,8 @@ import analyst
 HERE = os.path.dirname(os.path.abspath(__file__))
 # TeX Gyre Heros (GUST Font License), served locally: the page loads nothing from the network
 FONTS = {"/fonts/heros-regular.otf": "texgyreheros-regular.otf"}
+# three.js r170 (MIT, static/vendor/THREE-LICENSE.txt), served locally for Figure 3
+VENDOR = {"/vendor/three.module.min.js": ("three.module.min.js", "text/javascript; charset=utf-8")}
 DATA = os.path.join(HERE, "data")
 os.makedirs(DATA, exist_ok=True)
 
@@ -139,6 +141,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             with open(os.path.join(HERE, "static", "index.html"), "rb") as f:
                 return self.send(200, f.read(), "text/html; charset=utf-8")
+        if self.path in VENDOR:                         # fixed list, like the fonts
+            name, ctype = VENDOR[self.path]
+            with open(os.path.join(HERE, "static", "vendor", name), "rb") as f:
+                return self.send(200, f.read(), ctype)
         if self.path in FONTS:                          # fixed list: no path is built from the request
             with open(os.path.join(HERE, "static", "fonts", FONTS[self.path]), "rb") as f:
                 return self.send(200, f.read(), "font/otf")

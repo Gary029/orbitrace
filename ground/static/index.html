@@ -67,6 +67,21 @@
   .rgnote { font-size: 13px; color: var(--ink-2); margin: 8px 0 0; max-width: 110ch; }
   .rgnote b { color: var(--ink); font-weight: 600; }
   .rgnote .bad { color: var(--miss); font-weight: 600; }
+  .fig3wrap { position: relative; }
+  #fig3 { height: 300px; }
+  #fig3o { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent;
+           pointer-events: none; }
+
+  /* Transitions: state changes ease, new findings arrive, nothing loops. Off for reduced motion. */
+  .riskword, .stat b, .dl, .act { transition: color 220ms cubic-bezier(.2, .7, .2, 1); }
+  button { transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out,
+                       transform 80ms ease-out; }
+  .finding.enter, .esc.enter { animation: arrive 260ms cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
   .link-panel { margin-bottom: 18px; }
   #pass { height: 44px; }
   .dlline { font-size: 13px; color: var(--ink-2); margin: 6px 0 0; }
@@ -135,6 +150,7 @@
     .top, .figs, aside { padding-left: 16px; padding-right: 16px; }
     .fighead h2 { font-size: 18px; }
     #sched { height: 400px; }
+    #fig3 { height: 520px; }
     table.rg th, table.rg td { padding-left: 8px; }
     table.rg td { white-space: nowrap; }
     table.rg .opt, table.rg td .crit { display: none; }
@@ -176,6 +192,22 @@
     <figure>
       <div class="fighead"><h2>Figure 2. attitude_ctl response time per job, last 20 s</h2></div>
       <canvas id="resp" aria-label="Response time per job"></canvas>
+    </figure>
+
+    <figure>
+      <div class="fighead"><h2>Figure 3. Orbit, ground contact and pointing</h2>
+        <span class="riskword" id="pointword"></span></div>
+      <div class="fig3wrap">
+        <canvas id="fig3" aria-label="Orbit with ground contact, and the satellite's pointing"></canvas>
+        <canvas id="fig3o" aria-hidden="true"></canvas>
+      </div>
+      <figcaption>
+        Left: the orbit, schematic and compressed to one revolution per 90 s pass cycle; the blue arc is
+        ground contact, the same windows as the space link. Right: pointing, from a rigid-body model whose
+        controller acts only when <code>attitude_ctl</code> finishes a job, fed with the real job timings, so a
+        late or missing job leaves the satellite drifting. The circle is the current mode's pointing requirement.
+        The satellite's rotation is drawn 40 times larger than it is.
+      </figcaption>
     </figure>
 
     <figure>
@@ -436,7 +468,7 @@ function labelBox(g, text, x, y, color, W) {
 function drawSched() {
   const [g, W, H] = fit($('sched'));
   g.clearRect(0, 0, W, H);
-  const t1 = frozenAt ?? nowMs, t0 = t1 - SCHED_MS;
+  const t1 = viewT(), t0 = t1 - SCHED_MS;
   const L = Math.min(196, Math.max(118, W * 0.3)), R = 14, T = 8, B = 26, narrow = L < 160;
   const order = laneOrder(), n = Math.max(order.length, 1), lh = (H - T - B) / n;
   const x = t => L + (W - L - R) * (t - t0) / SCHED_MS;
@@ -547,6 +579,7 @@ function drawSched() {
       if (laneY[from] === undefined || laneY[to] === undefined) continue;
       const ya = laneY[from] + lh / 2, yb = laneY[to] + lh / 2, dir = yb > ya ? 1 : -1;
       if (xa > W - R - 120) xa = x(vt) - 130;
+      xa = Math.max(L + 10, Math.min(xa, W - R - 10));   // never over the lane labels
       g.strokeStyle = C.ink; g.lineWidth = 1.8; if (dashed) g.setLineDash([5, 3]);
       g.beginPath(); g.moveTo(xa, ya); g.lineTo(xa, yb - dir * 2); g.stroke(); g.setLineDash([]);
       g.beginPath(); g.arc(xa, ya, 3, 0, Math.PI * 2); g.fillStyle = C.ink; g.fill();
@@ -559,6 +592,13 @@ function drawSched() {
   if (!lanes.size) {
     g.fillStyle = C.ink3; g.textAlign = 'center'; g.font = font(13);
     g.fillText('Waiting for telemetry from orbitraced on UDP port 5555', (W + L) / 2, H / 2);
+  } else if (![...lanes.values()].some(e => e.s.length && e.s[0][0] <= t1)) {
+    // held on a moment older than the samples the page keeps
+    const msg = [`This moment is older than the ${KEEP_MS / 1000} s of schedule samples the page keeps.`,
+                 v ? `The full trace is in the black box, ${v.blackbox}.` : ''];
+    g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(L + 8, H / 2 - 30, W - L - R - 16, 52);
+    g.fillStyle = C.ink2; g.textAlign = 'center'; g.font = font(13);
+    msg.forEach((m, i) => g.fillText(m, (W + L) / 2, H / 2 - 12 + i * 20, W - L - R - 24));
   }
 
   // caption line for the open finding
@@ -573,7 +613,7 @@ function drawResp() {
   const [g, W, H] = fit($('resp'));
   g.clearRect(0, 0, W, H);
   const a = tick && (tick.tasks || []).find(t => t.name === 'attitude_ctl'), D = a ? a.deadline_ms : 10;
-  const t1 = frozenAt ?? nowMs, t0 = t1 - RESP_MS, L = 56, R = 14, T = 10, B = 24;
+  const t1 = viewT(), t0 = t1 - RESP_MS, L = 56, R = 14, T = 10, B = 24;
   const ymax = D * 2;
   const x = t => L + (W - L - R) * (t - t0) / RESP_MS, y = v => T + (H - T - B) * (1 - Math.min(v, ymax) / ymax);
   g.font = font(12.5); g.textBaseline = 'middle';
@@ -630,7 +670,8 @@ function findingHtml(v) {
   const r = reports[v.incident];
   const acted = !/advise|suppressed|already|failed/.test(v.action);
   const who = v.cause === 'self_drift' || !v.culprit ? v.late_task : v.culprit;
-  return `<div class="finding">
+  const enter = !arrived.has(v.incident) && v === verdicts[verdicts.length - 1];
+  return `<div class="finding${enter ? ' enter' : ''}">
     <div class="fwho">${esc(who)}</div>
     <div class="fsub">Finding ${v.incident} · ${CAUSE[v.cause] || esc(v.cause)} · <b>${esc(v.late_task)} late ${v.late_ms.toFixed(1)} ms</b></div>
     <p class="cause">Probable cause: ${esc(sentence(v))}</p>
@@ -658,13 +699,21 @@ function dlHtml(inc) {
 function escHtml() {
   const e = escalations[escalations.length - 1];
   if (!e || nowMs - e.t_ms > 60000) return '';
-  return `<div class="esc"><div class="fsub">Escalation at ${Math.round((e.t_ms - nowMs) / 1000)} s</div>
+  const enter = escShown !== e.t_ms; escShown = e.t_ms;
+  return `<div class="esc${enter ? ' enter' : ''}"><div class="fsub">Escalation at ${Math.round((e.t_ms - nowMs) / 1000)} s</div>
     <div class="fwho">${e.requested ? 'Safe mode requested' : 'Safe mode advised (advise only)'}</div>
     <p class="cause">${esc(e.why)}</p>
     <div class="meta">Orbitrace asks; the mission's mode manager decides and commands safe mode.</div></div>`;
 }
 
+// Findings animate in once, when they arrive; re-renders of the feed do not replay it.
+const arrived = new Set();
+let escShown = null;
 function renderFeed() {
+  renderFeedInner();
+  for (const v of verdicts) arrived.add(v.incident);
+}
+function renderFeedInner() {
   const top = escHtml();
   if (!verdicts.length) { if (top) $('feed').innerHTML = top; return; }
   const vs = verdicts.slice().reverse(), open = openVerdict(), SHOW = 12;
@@ -677,7 +726,21 @@ function renderFeed() {
   $('feed').querySelectorAll('button.show').forEach(b => b.onclick = () => showFinding(+b.dataset.inc));
 }
 
+// The moment the figures show. Freezing, opening a finding or resuming slides there over
+// 420 ms (ease-out) instead of jumping, so the eye can follow where in time it went.
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let slide = null;              // {from, start}
+function viewT() {
+  const target = frozenAt ?? nowMs;
+  if (!slide) return target;
+  const p = (performance.now() - slide.start) / 420;
+  if (p >= 1 || reduceMotion.matches) { slide = null; return target; }
+  const e = 1 - Math.pow(1 - p, 3);
+  return slide.from + (target - slide.from) * e;
+}
+
 function setFrozen(t) {
+  if (nowMs) slide = { from: viewT(), start: performance.now() };
   frozenAt = t;
   const f = $('freeze');
   f.textContent = t === null ? 'Freeze' : 'Resume';
@@ -750,7 +813,7 @@ async function init() {
     if (m.type === 'tick') addTick(m);
     else if (m.type === 'reset') {
       verdicts = []; reports = {}; spans = []; lanes.clear(); openInc = null; setFrozen(null);
-      escalations = []; downlinked.clear();
+      escalations = []; downlinked.clear(); arrived.clear();
       $('feed').innerHTML = '<div class="empty">orbitraced restarted. No findings yet.</div>';
     } else if (m.type === 'verdict') addVerdict(m);
     else if (m.type === 'report') { reports[m.incident] = m.report; renderFeed(); }
@@ -769,6 +832,310 @@ function noteDownlink(d) {
 }
 function frame() { drawSched(); drawResp(); drawPass(); requestAnimationFrame(frame); }
 init(); requestAnimationFrame(frame);
+</script>
+<script type="module">
+// Figure 3: orbit with ground contact, and pointing. three.js r170, served locally.
+// Reads the main script's state (tick, spans, dlState, frozenAt, nowMs, openVerdict).
+import * as THREE from '/vendor/three.module.min.js';
+
+const cv = document.getElementById('fig3'), ov = document.getElementById('fig3o');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); }
+catch (e) { renderer = null; }
+const INK = 0x111315, INK3 = 0x6b7178, RULE = 0xd9dcdf, REL = 0x1f5fae, WASH = 0xf5f6f7;
+const EXAG = 40;                                   // rotation drawn this many times larger
+const REQ = { safe: 2.0, nominal: 0.5, imaging: 0.05, downlink: 0.2 };   // pointing requirement, degrees
+
+// ---------------------------------------------------------------- pointing model
+// Two-axis rigid body, small angles, in degrees. The disturbance (gravity gradient, drag,
+// panel flex) is a bias plus slowly varying noise. A PID controller computes a wheel torque
+// each time attitude_ctl FINISHES a job; the wheels hold that command for 12 ms (just over
+// one 10 ms period) and then drop it. So the model's pointing depends on the real job
+// timings: on time, the error stays small; late or missing jobs leave the body drifting.
+const KP = 150, KD = 22, KI = 60, HOLD_MS = 12, TAU = 0.5, SIGMA = 3.0;
+const BIAS = [1.0, -0.6];
+const sim = { t: null, th: [0, 0], w: [0, 0], i: [0, 0], d: [0, 0], u: [0, 0], uUntil: -1, lastFin: -Infinity };
+const hist = [];                                   // {t, x, y} every 5 ms, last 25 s
+function gauss() { return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); }
+function step(dtMs) {
+  const dt = dtMs / 1000;
+  for (let a = 0; a < 2; a++) {
+    sim.d[a] += -sim.d[a] / TAU * dt + SIGMA * Math.sqrt(2 / TAU) * Math.sqrt(dt) * gauss();
+    const u = sim.t <= sim.uUntil ? sim.u[a] : 0;
+    sim.w[a] += (BIAS[a] + sim.d[a] + u) * dt;
+    sim.th[a] += sim.w[a] * dt;
+  }
+  sim.t += dtMs;
+}
+function control() {
+  // PID per axis; the integral (deg*s) removes the bias, clamped against wind-up
+  const dt = Math.min(0.05, Math.max(0.001, (sim.t - (sim.lastCtl ?? sim.t - 10)) / 1000));
+  for (let a = 0; a < 2; a++) {
+    sim.i[a] = Math.max(-0.05, Math.min(0.05, sim.i[a] + sim.th[a] * dt));
+    sim.u[a] = -KP * sim.th[a] - KD * sim.w[a] - KI * sim.i[a];
+  }
+  sim.lastCtl = sim.t;
+  sim.uUntil = sim.t + HOLD_MS;
+}
+function advanceSim() {
+  if (typeof nowMs !== 'number' || !nowMs) return;
+  // Start from the oldest job the page holds (about 20 s back), so a held finding from just
+  // before the page opened still has a pointing history. Restart if orbitraced restarted
+  // (its clock went back) or data stopped for over 30 s.
+  if (sim.t === null || nowMs < sim.t - 1000 || nowMs - sim.t > 30000) {
+    const t0 = spans.length ? Math.max(spans[0][0], nowMs - 25000) : nowMs;
+    Object.assign(sim, { t: t0, th: [0, 0], w: [0, 0], i: [0, 0], d: [0, 0], uUntil: -1, lastFin: t0 - 1 });
+    hist.length = 0;
+  }
+  const fins = spans.map(s => s[1]).filter(f => f > sim.lastFin && f <= nowMs).sort((a, b) => a - b);
+  let k = 0;
+  while (sim.t < nowMs) {
+    step(1);
+    while (k < fins.length && fins[k] <= sim.t) { control(); sim.lastFin = fins[k++]; }
+    if (Math.round(sim.t) % 5 === 0) {
+      const late = hist.length ? hist[hist.length - 1] : null;
+      hist.push({ t: sim.t, x: sim.th[0], y: sim.th[1] });
+      if (late && late.t > sim.t) hist.length = 0;
+    }
+  }
+  while (hist.length && hist[0].t < nowMs - 25000) hist.shift();
+}
+function stateAt(t) {                               // pointing at tick time t (for a held figure)
+  if (!hist.length) return { x: 0, y: 0 };
+  let lo = 0, hi = hist.length - 1;
+  if (t >= hist[hi].t) return hist[hi];
+  if (t <= hist[0].t) return null;                  // older than the model's memory
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (hist[m].t < t) lo = m; else hi = m; }
+  return hist[hi];
+}
+
+// ---------------------------------------------------------------- drawing helpers
+const lineMat = (c, o = 1) => new THREE.LineBasicMaterial({ color: c, transparent: o < 1, opacity: o });
+function edges(mesh, c = INK) {
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 20), lineMat(c)));
+  return mesh;
+}
+function hatchTexture() {                           // the same diagonal hatch as Figure 1
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#111315'; g.lineWidth = 2;
+  for (let i = -64; i < 128; i += 10) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1.2);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function ringPoints(r, n, f) { const p = []; for (let i = 0; i <= n; i++) p.push(f(2 * Math.PI * i / n, r)); return p; }
+
+// ---------------------------------------------------------------- orbit scene
+const so = new THREE.Scene(), co = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+co.position.set(0.6, 1.5, 4.6); co.lookAt(0, -0.05, 0);
+const earth = new THREE.Group(); so.add(earth);
+earth.add(new THREE.Mesh(new THREE.SphereGeometry(0.992, 48, 32), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+for (let lat = -60; lat <= 60; lat += 30) {
+  const r = Math.cos(lat * Math.PI / 180), y = Math.sin(lat * Math.PI / 180);
+  earth.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPoints(r, 96, (a, rr) => new THREE.Vector3(rr * Math.cos(a), y, rr * Math.sin(a)))), lineMat(lat ? RULE : INK3)));
+}
+for (let lon = 0; lon < 180; lon += 30) {
+  const g = new THREE.BufferGeometry().setFromPoints(ringPoints(1, 96, a => new THREE.Vector3(Math.cos(a), Math.sin(a), 0)));
+  const m = new THREE.Line(g, lineMat(RULE)); m.rotation.y = lon * Math.PI / 180; earth.add(m);
+}
+earth.rotation.z = 23.4 * Math.PI / 180 * 0.4;
+const orbit = new THREE.Group(); orbit.rotation.x = 51.6 * Math.PI / 180; orbit.rotation.y = -0.5; so.add(orbit);
+const R = 1.32;                                     // altitude not to scale
+const ophi = a => new THREE.Vector3(R * Math.cos(a), 0, R * Math.sin(a));
+orbit.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPoints(R, 160, a => ophi(a))), lineMat(INK3)));
+const PHI_S = 0.35 * Math.PI;                       // the ground station sits under the middle of the contact arc
+let arc = null;
+const arcMat = new THREE.MeshBasicMaterial({ color: REL, transparent: true, opacity: 0.35 });
+function buildArc(halfAngle) {
+  if (arc) { orbit.remove(arc); arc.geometry.dispose(); }
+  const pts = []; for (let i = 0; i <= 40; i++) pts.push(ophi(PHI_S - halfAngle + 2 * halfAngle * i / 40));
+  arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.016, 6), arcMat);
+  orbit.add(arc);
+}
+const station = new THREE.Group(); orbit.add(station);
+{
+  const p = ophi(PHI_S).normalize();
+  station.position.copy(p);
+  const m = edges(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.08, 4), new THREE.MeshBasicMaterial({ color: WASH })));
+  m.position.copy(p.clone().multiplyScalar(0.04)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p);
+  station.add(m);
+}
+const sat = edges(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: WASH })));
+orbit.add(sat);
+const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: REL, dashSize: 0.05, gapSize: 0.035, transparent: true, opacity: 0 }));
+orbit.add(link);
+
+// ---------------------------------------------------------------- pointing scene
+const sa = new THREE.Scene(), ca = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+ca.position.set(2.7, 1.25, 3.3); ca.lookAt(0, -0.35, 0);
+const body = new THREE.Group(); sa.add(body);
+const faceMat = new THREE.MeshBasicMaterial({ color: WASH });
+body.add(edges(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), faceMat)));
+const panelMat = new THREE.MeshBasicMaterial({ map: hatchTexture() });
+for (const s of [-1, 1]) {
+  const arm = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.25 * s, 0.05, 0), new THREE.Vector3(0.4 * s, 0.05, 0)]), lineMat(INK));
+  body.add(arm);
+  const p = edges(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 0.42), panelMat));
+  p.position.set(s * 0.95, 0.05, 0); body.add(p);
+}
+const dish = edges(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.09, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })));
+dish.position.set(0, 0.36, 0); dish.rotation.x = Math.PI; body.add(dish);
+const lens = edges(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.16, 20), faceMat));
+lens.position.set(0, -0.38, 0); body.add(lens);
+const bore = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.46, 0), new THREE.Vector3(0, -1.7, 0)]), lineMat(INK));
+body.add(bore);
+const tgt = new THREE.Group(); sa.add(tgt);           // the commanded direction, fixed: straight down
+tgt.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.46, 0), new THREE.Vector3(0, -1.7, 0)]),
+  new THREE.LineDashedMaterial({ color: REL, dashSize: 0.06, gapSize: 0.04 })));
+tgt.children[0].computeLineDistances();
+const cross = new THREE.Group(); cross.position.set(0, -1.7, 0); tgt.add(cross);
+for (const v of [[1, 0, 0], [0, 0, 1]]) cross.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.12 * v[0], 0, -0.12 * v[2]), new THREE.Vector3(0.12 * v[0], 0, 0.12 * v[2])]), lineMat(REL)));
+
+// ---------------------------------------------------------------- frame
+const ease = (cur, target, dtMs, tauMs) => (reduce.matches || tauMs <= 0) ? target : cur + (target - cur) * (1 - Math.exp(-dtMs / tauMs));
+let lastT = performance.now(), tc0 = null, tcAt = 0, arcHalf = null, shown = { x: 0, y: 0 }, reqPx = null, inPassV = 0;
+let lastDl = null, lastWord = '';
+function sizeTo(c) {
+  const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; return true; }
+  return false;
+}
+function cycleTime(dl, now) {                         // seconds into the 90 s pass cycle
+  if (dl !== lastDl) {                                // a new tick: re-anchor, easing out any error
+    const tc = dl.in_pass ? dl.pass_s - dl.pass_left_s : dl.pass_s + (dl.period_s - dl.pass_s - dl.next_in_s);
+    const pred = tc0 === null ? tc : tc0 + (now - tcAt) / 1000;
+    let err = tc - pred;
+    if (Math.abs(err) > dl.period_s / 2) err -= Math.sign(err) * dl.period_s;
+    tc0 = tc0 === null || Math.abs(err) > 3 ? tc : pred + err * 0.5;
+    tcAt = now; lastDl = dl;
+  }
+  if (frozenAt !== null) return tc0;
+  return ((tc0 + (now - tcAt) / 1000) % dl.period_s + dl.period_s) % dl.period_s;
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  const now = performance.now(), dt = Math.min(100, now - lastT); lastT = now;
+  advanceSim();
+  const resized = sizeTo(ov);
+  if (renderer) {
+    const r = cv.getBoundingClientRect();
+    renderer.setPixelRatio(window.devicePixelRatio || 1);
+    if (resized || renderer.domElement.width !== ov.width) renderer.setSize(r.width, r.height, false);
+  }
+  const W = ov.width / (window.devicePixelRatio || 1), H = ov.height / (window.devicePixelRatio || 1);
+  const stacked = W < 640;
+  const vo = stacked ? { x: 0, y: 0, w: W, h: H / 2 } : { x: 0, y: 0, w: W * 0.48, h: H };
+  const va = stacked ? { x: 0, y: H / 2, w: W, h: H / 2 } : { x: W * 0.48, y: 0, w: W * 0.52, h: H };
+
+  // orbit: satellite position from the space-link cycle
+  const dl = typeof dlState !== 'undefined' ? dlState : null;
+  let inPass = 0, cyc = 0;
+  if (dl && dl.period_s) {
+    const half = Math.PI * dl.pass_s / dl.period_s;
+    if (arcHalf !== half) { buildArc(half); arcHalf = half; }
+    cyc = cycleTime(dl, now);
+    inPass = cyc < dl.pass_s ? 1 : 0;
+    const a = PHI_S - half + 2 * Math.PI * cyc / dl.period_s;
+    sat.position.copy(ophi(a));
+    linkGeo.setFromPoints([sat.position, station.position]); link.computeLineDistances();
+  }
+  inPassV = ease(inPassV, inPass, dt, 250);
+  arcMat.opacity = 0.3 + 0.7 * inPassV;
+  link.material.opacity = inPassV;
+  earth.rotation.y += reduce.matches || frozenAt !== null ? 0 : dt / 1000 * 0.05;
+
+  // pointing: live, or the held moment
+  const t1 = viewT();
+  const st = stateAt(t1) || { x: 0, y: 0, missing: true };
+  shown.x = ease(shown.x, st.x, dt, 140); shown.y = ease(shown.y, st.y, dt, 140);
+  body.rotation.set(shown.y * EXAG * Math.PI / 180, 0, -shown.x * EXAG * Math.PI / 180);
+  const mode = (typeof tick !== 'undefined' && tick && tick.sat && tick.sat.mode) || 'nominal';
+  const req = REQ[mode] ?? 0.5;
+  const err = Math.hypot(st.x, st.y);
+
+  // the satellite takes the left 58% of the pointing view, the reticle the rest
+  const vs = { x: va.x, y: va.y + 26, w: va.w * 0.58, h: va.h - 70 };
+  if (renderer) {
+    renderer.setScissorTest(true);
+    renderer.setClearColor(0xffffff, 1);
+    renderer.clear();
+    for (const [view, scene, cam, base] of [[vo, so, co, 4.9], [vs, sa, ca, 4.5]]) {
+      const y = H - view.y - view.h;
+      renderer.setViewport(view.x, y, view.w, view.h);
+      renderer.setScissor(view.x, y, view.w, view.h);
+      cam.aspect = view.w / view.h;
+      // keep the whole subject in frame whatever the shape of the view
+      const dist = base * Math.max(1, 1.4 / cam.aspect);
+      cam.position.setLength(dist);
+      cam.updateProjectionMatrix();
+      renderer.render(scene, cam);
+    }
+  }
+
+  // 2D overlay: labels, the pointing reticle and its trail
+  const d = window.devicePixelRatio || 1, g = ov.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.strokeStyle = C.rule; g.lineWidth = 1;
+  if (stacked) { g.beginPath(); g.moveTo(0, H / 2 + .5); g.lineTo(W, H / 2 + .5); g.stroke(); }
+  else { g.beginPath(); g.moveTo(va.x + .5, 0); g.lineTo(va.x + .5, H); g.stroke(); }
+  // labels sit on a paper halo so they stay legible over the drawing
+  const label = (txt, x, y, f, col) => {
+    g.font = f; g.lineJoin = 'round'; g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+    g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y);
+  };
+  label('Orbit and ground contact', vo.x + 12, vo.y + 20, font(13, 700), C.ink);
+  label('Pointing', va.x + 12, va.y + 20, font(13, 700), C.ink);
+  label('schematic, altitude not to scale', vo.x + 12, vo.y + 37, font(12.5), C.ink3);
+  if (dl && dl.period_s) {
+    const txt = inPass ? `In contact, ${Math.max(0, Math.round(dl.pass_s - cyc))} s left` : `No contact, next pass in ${Math.round(dl.period_s - cyc)} s`;
+    label(txt, vo.x + 12, vo.y + vo.h - 14, font(13, inPass ? 700 : 400), inPass ? C.rel : C.ink2);
+  }
+  // reticle, in the right 42% of the pointing view
+  const rr = Math.min((va.h - 90) * 0.42, va.w * 0.42 * 0.36), cx = va.x + va.w * 0.79, cy = va.y + (va.h - 30) / 2;
+  const target = rr * 0.55;                           // the requirement circle's radius in px
+  reqPx = reqPx === null ? target : ease(reqPx, target, dt, 300);
+  const scale = reqPx / req;                          // px per degree
+  g.strokeStyle = C.rule; g.beginPath(); g.arc(cx, cy, rr, 0, 2 * Math.PI); g.stroke();
+  g.beginPath(); g.moveTo(cx - rr, cy); g.lineTo(cx + rr, cy); g.moveTo(cx, cy - rr); g.lineTo(cx, cy + rr); g.stroke();
+  const over = err > req && !st.missing;
+  g.strokeStyle = C.rel; g.lineWidth = 1.5; g.setLineDash([4, 3]);
+  g.beginPath(); g.arc(cx, cy, reqPx, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+  // trail: the last 2 s up to the shown moment
+  const pts = hist.filter(p => p.t > t1 - 2000 && p.t <= t1);
+  g.strokeStyle = C.ink3; g.lineWidth = 1; g.beginPath();
+  pts.forEach((p, i) => {
+    const px = cx + Math.max(-rr, Math.min(rr, p.x * scale)), py = cy - Math.max(-rr, Math.min(rr, p.y * scale));
+    i ? g.lineTo(px, py) : g.moveTo(px, py);
+  });
+  g.stroke();
+  const dx = cx + Math.max(-rr, Math.min(rr, shown.x * scale)), dy = cy - Math.max(-rr, Math.min(rr, shown.y * scale));
+  g.fillStyle = over ? C.miss : C.ink; g.beginPath(); g.arc(dx, dy, 4, 0, 2 * Math.PI); g.fill();
+  g.textAlign = 'center'; g.font = font(12.5); g.fillStyle = C.ink3;
+  g.fillText(`circle ${req}°`, cx, cy + rr + 18, va.w * 0.4);
+  g.textAlign = 'left';
+  g.font = font(13, 700); g.fillStyle = over ? C.miss : C.ink;
+  g.fillText(st.missing ? 'Pointing: before the model\'s 25 s memory' : `Pointing error ${err < 0.1 ? err.toFixed(3) : err.toFixed(2)}°`, va.x + 12, va.y + va.h - 32, va.w - 24);
+  g.font = font(12.5); g.fillStyle = C.ink3;
+  g.fillText(`requirement ${req}° in ${mode} · rotation drawn ×${EXAG}`, va.x + 12, va.y + va.h - 14, va.w - 24);
+  if (!renderer) {
+    g.fillStyle = C.ink2; g.font = font(13); g.textAlign = 'center';
+    g.fillText('3D view unavailable: this browser has no WebGL.', vo.x + vo.w / 2, vo.y + vo.h / 2);
+  }
+  const word = st.missing ? '' : over ? 'pointing requirement exceeded' : 'pointing within requirement';
+  if (word !== lastWord) {
+    const el = document.getElementById('pointword');
+    el.textContent = word; el.className = 'riskword' + (over ? ' miss' : '');
+    lastWord = word;
+  }
+}
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
