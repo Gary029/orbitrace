@@ -1,0 +1,6 @@
+build/
+*.o
+*.kev
+__pycache__/
+.venv/
+.env
