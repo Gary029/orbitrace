@@ -117,6 +117,8 @@ Answer keys, verdicts, escalations and reports for every seed are in `docs/resul
 
 ![Ground station held on a "star tracker lost" finding: nav_filter, a 10 Hz task ranked above the 100 Hz attitude loop, ran ahead of it; Orbitrace reordered it below attitude_ctl. Table 1 lists the rate groups; the space link shows the finding waiting on board for the next pass](docs/dashboard.png)
 
+![Figure 3, mission view: Landsat 8 on its real orbit over a real Earth, with the day side lit by the real Sun, and its pointing](docs/mission-view.png)
+
 The dashboard draws the live system the way real-time papers draw a schedule: one lane per
 flight thread, built from each thread's CPU-time clock (`ClockId(pid, tid)`) sampled every 2 ms,
 with the critical task's releases and missed deadlines marked, the culprit's lane flagged, and
@@ -234,15 +236,21 @@ such: [docs/prior-art.md](docs/prior-art.md).
   task's learned baseline, so they adapt, but absolute numbers will differ on a real board.
 - The five demo faults are injected by us; the blind campaign hides which one and when. The
   campaigns are self-run on synthetic faults: 58/60 has a 95% Wilson interval of about 89 to 99%.
-- Figure 3's pointing comes from a simple two-axis rigid-body model fed with the real job
-  timings, not from attitude sensors; the orbit is schematic and compressed.
+- Figure 3 shows Landsat 8 (NASA's public-domain model and its published orbit) standing in
+  for the demo's satellite; the flight software is not Landsat's. Orbit time runs about 66
+  times faster so one revolution fits one pass cycle. The pointing comes from a two-axis
+  rigid-body model fed with the real job timings, with a disturbance far larger than a real
+  satellite's so timing effects are visible: it is illustrative, not a prediction.
+  Imagery, model and libraries are credited in
+  [ground/static/space/CREDITS.md](ground/static/space/CREDITS.md).
 - The demo flight software models a satellite's rate groups, modes and watchdog; it is not
   real flight code. The mission timeline and the ground passes are compressed (modes last
   12 to 30 s, a 25 s pass every 90 s at 9.6 kbit/s) so a 6-minute campaign exercises them.
 - In seed 20261217, capping `ai_preproc` did not stop `attitude_ctl`'s misses within a second
-  and Orbitrace escalated to safe mode. A later manual check showed the cap applied (the
-  thread ran under its sporadic budget at priority 5); why misses continued that time is not
-  explained.
+  and Orbitrace escalated to safe mode, though the cap had applied. We later saw the same
+  pattern while the whole VM was stalling, and now believe the misses were the platform's;
+  the follow-up no longer escalates when the machine stalled during its window. That build
+  could not tell, so this explanation is likely, not proven.
 - Wait chains are followed through message passing and through locks that use the
   liborbitrace wrappers (semaphores and `PTHREAD_PRIO_NONE` mutexes have no kernel-visible
   owner). Kernel-only waits (interrupts, page faults) are reported as "unknown".

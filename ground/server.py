@@ -26,7 +26,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # TeX Gyre Heros (GUST Font License), served locally: the page loads nothing from the network
 FONTS = {"/fonts/heros-regular.otf": "texgyreheros-regular.otf"}
 # three.js r170 (MIT, static/vendor/THREE-LICENSE.txt), served locally for Figure 3
-VENDOR = {"/vendor/three.module.min.js": ("three.module.min.js", "text/javascript; charset=utf-8")}
+JS = "text/javascript; charset=utf-8"
+VENDOR = {   # fixed table: request path -> (file under static/, content type); nothing else is served
+    "/vendor/three.module.min.js": ("vendor/three.module.min.js", JS),
+    "/vendor/jsm/loaders/GLTFLoader.js": ("vendor/jsm/loaders/GLTFLoader.js", JS),
+    "/vendor/jsm/utils/BufferGeometryUtils.js": ("vendor/jsm/utils/BufferGeometryUtils.js", JS),
+    "/vendor/satellite.min.js": ("vendor/satellite.min.js", JS),
+    "/vendor/jsm/loaders/DRACOLoader.js": ("vendor/jsm/loaders/DRACOLoader.js", JS),
+    "/vendor/jsm/libs/draco/gltf/draco_wasm_wrapper.js": ("vendor/jsm/libs/draco/gltf/draco_wasm_wrapper.js", JS),
+    "/vendor/jsm/libs/draco/gltf/draco_decoder.wasm": ("vendor/jsm/libs/draco/gltf/draco_decoder.wasm", "application/wasm"),
+    "/space/earth-day.jpg": ("space/earth-day.jpg", "image/jpeg"),
+    "/space/earth-night.jpg": ("space/earth-night.jpg", "image/jpeg"),
+    "/space/landsat8.glb": ("space/landsat8.glb", "model/gltf-binary"),
+    "/space/landsat8.tle": ("space/landsat8.tle", "text/plain; charset=utf-8"),
+}
 DATA = os.path.join(HERE, "data")
 os.makedirs(DATA, exist_ok=True)
 
@@ -143,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, f.read(), "text/html; charset=utf-8")
         if self.path in VENDOR:                         # fixed list, like the fonts
             name, ctype = VENDOR[self.path]
-            with open(os.path.join(HERE, "static", "vendor", name), "rb") as f:
+            with open(os.path.join(HERE, "static", name), "rb") as f:
                 return self.send(200, f.read(), ctype)
         if self.path in FONTS:                          # fixed list: no path is built from the request
             with open(os.path.join(HERE, "static", "fonts", FONTS[self.path]), "rb") as f:

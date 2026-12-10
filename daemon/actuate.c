@@ -89,6 +89,20 @@ static void check_follow_ups(uint64_t now)
         snprintf(name, sizeof(name), "%s", g.tasks[f->task].name);
         pthread_mutex_unlock(&g.lock);
         if (more < FOLLOW_MISSES) continue;            /* contained */
+        /* If the whole machine stalled during the follow-up window, the misses are the
+         * platform's, not a sign the action failed: safe mode would not help. */
+        uint64_t stalled = 0;
+        pthread_mutex_lock(&g.lock);
+        int ns = g.nstall < OTD_STALLS ? g.nstall : OTD_STALLS;
+        for (int k = 0; k < ns; k++)
+            if (g.stall_end_ns[k] >= f->t0 && g.stall_end_ns[k] <= now) stalled += g.stall_len_ns[k];
+        pthread_mutex_unlock(&g.lock);
+        if (stalled > 20000000ull) {
+            printf("orbitraced: follow-up of incident %d inconclusive: %llu misses, but the platform stalled %.0f ms\n",
+                   f->incident, (unsigned long long)more, stalled / 1e6);
+            fflush(stdout);
+            continue;
+        }
         char why[200];
         snprintf(why, sizeof(why), "incident %d: %s missed %llu more deadlines in 1 s after \"%.80s\"",
                  f->incident, name, (unsigned long long)more, f->what);

@@ -68,7 +68,8 @@
   .rgnote b { color: var(--ink); font-weight: 600; }
   .rgnote .bad { color: var(--miss); font-weight: 600; }
   .fig3wrap { position: relative; }
-  #fig3 { height: 300px; }
+  /* the one dark element: real space, framed like every other figure */
+  #fig3 { height: 340px; background: #04060a; }
   #fig3o { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent;
            pointer-events: none; }
 
@@ -150,7 +151,7 @@
     .top, .figs, aside { padding-left: 16px; padding-right: 16px; }
     .fighead h2 { font-size: 18px; }
     #sched { height: 400px; }
-    #fig3 { height: 520px; }
+    #fig3 { height: 600px; }
     table.rg th, table.rg td { padding-left: 8px; }
     table.rg td { white-space: nowrap; }
     table.rg .opt, table.rg td .crit { display: none; }
@@ -202,11 +203,15 @@
         <canvas id="fig3o" aria-hidden="true"></canvas>
       </div>
       <figcaption>
-        Left: the orbit, schematic and compressed to one revolution per 90 s pass cycle; the blue arc is
-        ground contact, the same windows as the space link. Right: pointing, from a rigid-body model whose
-        controller acts only when <code>attitude_ctl</code> finishes a job, fed with the real job timings, so a
-        late or missing job leaves the satellite drifting. The circle is the current mode's pointing requirement.
-        The satellite's rotation is drawn 40 times larger than it is.
+        Left: Landsat 8, standing in for the demo's satellite, on its real orbit (SGP4 from its published
+        elements) over a real Earth, with the real Sun lighting the day side. Orbit time runs about 66 times
+        faster, so one revolution matches one 90 s pass cycle of the space link; each demo pass is centred on
+        the orbit's northern point, where it passes in sight of Svalbard. Right: pointing, from a rigid-body
+        model whose controller acts only when <code>attitude_ctl</code> finishes a job, fed with the real job
+        timings; the ground below is the real point under the satellite. The pointing is illustrative: its
+        disturbance is far larger than a real satellite's so that timing effects show, and the rotation is drawn
+        40 times larger. The circle is the current mode's pointing requirement. Imagery and model: NASA (public domain),
+        see <code>ground/static/space/CREDITS.md</code>.
       </figcaption>
     </figure>
 
@@ -833,31 +838,39 @@ function noteDownlink(d) {
 function frame() { drawSched(); drawResp(); drawPass(); requestAnimationFrame(frame); }
 init(); requestAnimationFrame(frame);
 </script>
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
+<script src="/vendor/satellite.min.js"></script>
 <script type="module">
-// Figure 3: orbit with ground contact, and pointing. three.js r170, served locally.
-// Reads the main script's state (tick, spans, dlState, frozenAt, nowMs, openVerdict).
-import * as THREE from '/vendor/three.module.min.js';
+// Figure 3, mission view: Landsat 8 on its real orbit over a real Earth, and its pointing.
+// three.js r170 + GLTFLoader + satellite.js (SGP4), all served by the ground station.
+// Reads the main script's state: tick, spans, dlState, frozenAt, nowMs, viewT().
+import * as THREE from 'three';
+import { GLTFLoader } from '/vendor/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from '/vendor/jsm/loaders/DRACOLoader.js';
 
 const cv = document.getElementById('fig3'), ov = document.getElementById('fig3o');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); }
-catch (e) { renderer = null; }
-const INK = 0x111315, INK3 = 0x6b7178, RULE = 0xd9dcdf, REL = 0x1f5fae, WASH = 0xf5f6f7;
-const EXAG = 40;                                   // rotation drawn this many times larger
-const REQ = { safe: 2.0, nominal: 0.5, imaging: 0.05, downlink: 0.2 };   // pointing requirement, degrees
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+} catch (e) { renderer = null; }
+const SAT = window.satellite;
+const EXAG = 40;
+const REQ = { safe: 2.0, nominal: 0.5, imaging: 0.05, downlink: 0.2 };
+const RE = 6371;                                        // km per scene unit (Earth radius)
+const STATION = { name: 'Svalbard ground station', lat: 78.23, lon: 15.39 };
 
 // ---------------------------------------------------------------- pointing model
-// Two-axis rigid body, small angles, in degrees. The disturbance (gravity gradient, drag,
-// panel flex) is a bias plus slowly varying noise. A PID controller computes a wheel torque
-// each time attitude_ctl FINISHES a job; the wheels hold that command for 12 ms (just over
-// one 10 ms period) and then drop it. So the model's pointing depends on the real job
-// timings: on time, the error stays small; late or missing jobs leave the body drifting.
-const KP = 150, KD = 22, KI = 60, HOLD_MS = 12, TAU = 0.5, SIGMA = 3.0;
-const BIAS = [1.0, -0.6];
+// Two-axis rigid body, small angles, degrees. Disturbance: bias plus slowly varying noise.
+// A PID controller computes a wheel torque each time attitude_ctl FINISHES a job; the wheels
+// hold it for 12 ms (one 10 ms period plus margin) and then drop it. So pointing follows
+// the real job timings: on time the error stays small, late or missing jobs leave drift.
+const KP = 150, KD = 22, KI = 60, HOLD_MS = 12, TAU = 0.5, SIGMA = 3.0, BIAS = [1.0, -0.6];
+const WHEEL_MAX = 300, THETA_MAX = 8;   // wheel authority (deg/s^2); the small-angle model's range (deg)
 const sim = { t: null, th: [0, 0], w: [0, 0], i: [0, 0], d: [0, 0], u: [0, 0], uUntil: -1, lastFin: -Infinity };
-const hist = [];                                   // {t, x, y} every 5 ms, last 25 s
-function gauss() { return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); }
+const hist = [];
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 function step(dtMs) {
   const dt = dtMs / 1000;
   for (let a = 0; a < 2; a++) {
@@ -865,24 +878,22 @@ function step(dtMs) {
     const u = sim.t <= sim.uUntil ? sim.u[a] : 0;
     sim.w[a] += (BIAS[a] + sim.d[a] + u) * dt;
     sim.th[a] += sim.w[a] * dt;
+    if (Math.abs(sim.th[a]) > THETA_MAX) { sim.th[a] = Math.sign(sim.th[a]) * THETA_MAX; sim.w[a] = 0; }
   }
   sim.t += dtMs;
 }
 function control() {
-  // PID per axis; the integral (deg*s) removes the bias, clamped against wind-up
   const dt = Math.min(0.05, Math.max(0.001, (sim.t - (sim.lastCtl ?? sim.t - 10)) / 1000));
   for (let a = 0; a < 2; a++) {
     sim.i[a] = Math.max(-0.05, Math.min(0.05, sim.i[a] + sim.th[a] * dt));
-    sim.u[a] = -KP * sim.th[a] - KD * sim.w[a] - KI * sim.i[a];
+    const u = -KP * sim.th[a] - KD * sim.w[a] - KI * sim.i[a];
+    sim.u[a] = Math.max(-WHEEL_MAX, Math.min(WHEEL_MAX, u));   // reaction wheels saturate
   }
   sim.lastCtl = sim.t;
   sim.uUntil = sim.t + HOLD_MS;
 }
 function advanceSim() {
   if (typeof nowMs !== 'number' || !nowMs) return;
-  // Start from the oldest job the page holds (about 20 s back), so a held finding from just
-  // before the page opened still has a pointing history. Restart if orbitraced restarted
-  // (its clock went back) or data stopped for over 30 s.
   if (sim.t === null || nowMs < sim.t - 1000 || nowMs - sim.t > 30000) {
     const t0 = spans.length ? Math.max(spans[0][0], nowMs - 25000) : nowMs;
     Object.assign(sim, { t: t0, th: [0, 0], w: [0, 0], i: [0, 0], d: [0, 0], uUntil: -1, lastFin: t0 - 1 });
@@ -893,245 +904,357 @@ function advanceSim() {
   while (sim.t < nowMs) {
     step(1);
     while (k < fins.length && fins[k] <= sim.t) { control(); sim.lastFin = fins[k++]; }
-    if (Math.round(sim.t) % 5 === 0) {
-      const late = hist.length ? hist[hist.length - 1] : null;
-      hist.push({ t: sim.t, x: sim.th[0], y: sim.th[1] });
-      if (late && late.t > sim.t) hist.length = 0;
-    }
+    if (Math.round(sim.t) % 5 === 0) hist.push({ t: sim.t, x: sim.th[0], y: sim.th[1], gap: sim.t - sim.lastFin });
   }
   while (hist.length && hist[0].t < nowMs - 25000) hist.shift();
 }
-function stateAt(t) {                               // pointing at tick time t (for a held figure)
+function stateAt(t) {
   if (!hist.length) return { x: 0, y: 0 };
   let lo = 0, hi = hist.length - 1;
   if (t >= hist[hi].t) return hist[hi];
-  if (t <= hist[0].t) return null;                  // older than the model's memory
+  if (t <= hist[0].t) return null;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (hist[m].t < t) lo = m; else hi = m; }
   return hist[hi];
 }
 
-// ---------------------------------------------------------------- drawing helpers
-const lineMat = (c, o = 1) => new THREE.LineBasicMaterial({ color: c, transparent: o < 1, opacity: o });
-function edges(mesh, c = INK) {
-  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 20), lineMat(c)));
-  return mesh;
+// ---------------------------------------------------------------- orbit: Landsat 8 by SGP4
+let satrec = null, periodMin = 98.8, tRef = null;
+const eciToScene = p => new THREE.Vector3(p.x / RE, p.z / RE, -p.y / RE);   // ECI (z north) -> y up
+function propagate(date) {
+  const pv = SAT.propagate(satrec, date);
+  return pv && pv.position ? pv.position : null;
 }
-function hatchTexture() {                           // the same diagonal hatch as Figure 1
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
-  g.strokeStyle = '#111315'; g.lineWidth = 2;
-  for (let i = -64; i < 128; i += 10) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1.2);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+// Low-precision solar direction in ECI (Astronomical Almanac), good to ~0.01 degrees.
+function sunEci(date) {
+  const n = (date.getTime() / 86400000 + 2440587.5) - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) * Math.PI / 180, g = (357.528 + 0.9856003 * n) * Math.PI / 180;
+  const lam = L + (1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180;
+  const eps = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  return { x: Math.cos(lam), y: Math.cos(eps) * Math.sin(lam), z: Math.sin(eps) * Math.sin(lam) };
 }
-function ringPoints(r, n, f) { const p = []; for (let i = 0; i <= n; i++) p.push(f(2 * Math.PI * i / n, r)); return p; }
+async function loadOrbit() {
+  const txt = (await (await fetch('/space/landsat8.tle')).text()).split(/\r?\n/).filter(l => l.trim());
+  satrec = SAT.twoline2satrec(txt[1], txt[2]);
+  periodMin = 2 * Math.PI / satrec.no;                  // satrec.no: radians per minute
+  // Anchor: the northernmost point of the orbit nearest to now. Demo passes are centred on it,
+  // where the polar orbit always passes within sight of Svalbard.
+  const now = Date.now();
+  let best = null;
+  for (let s = -periodMin * 30; s <= periodMin * 30; s += 10) {
+    const p = propagate(new Date(now + s * 1000));
+    if (p && (!best || p.z > best.z)) best = { z: p.z, t: now + s * 1000 };
+  }
+  for (let s = -12; s <= 12; s += 0.5) {                // refine to half a second
+    const p = propagate(new Date(best.t + s * 1000));
+    if (p && p.z > best.z) best = { z: p.z, t: best.t + s * 1000 };
+  }
+  tRef = best.t;
+}
+
+// ---------------------------------------------------------------- shared pieces
+const loader = new THREE.TextureLoader();
+const dayTex = loader.load('/space/earth-day.jpg'), nightTex = loader.load('/space/earth-night.jpg');
+for (const t of [dayTex, nightTex]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
+function earthMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { day: { value: dayTex }, night: { value: nightTex }, sunDir: { value: new THREE.Vector3(1, 0, 0) } },
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vN; varying vec3 vNw; varying vec3 vView;
+      void main() {
+        vUv = uv; vN = normal;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vNw = normalize(mat3(modelMatrix) * normal);
+        vView = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform sampler2D day; uniform sampler2D night; uniform vec3 sunDir;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vNw; varying vec3 vView;
+      void main() {
+        float d = dot(normalize(vN), normalize(sunDir));
+        float lit = smoothstep(-0.12, 0.18, d);
+        vec3 dayC = texture2D(day, vUv).rgb * (0.18 + 1.05 * max(d, 0.0));
+        vec3 nightC = texture2D(night, vUv).rgb * 1.6;
+        vec3 c = mix(nightC, dayC, lit);
+        float rim = pow(1.0 - max(dot(vNw, vView), 0.0), 3.0);
+        c += rim * vec3(0.30, 0.55, 1.00) * (0.15 + 0.85 * smoothstep(-0.25, 0.45, d)) * 0.8;
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+function haloMaterial() {                                // thin atmosphere seen at the limb
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {},
+    vertexShader: `varying vec3 vNw; varying vec3 vView;
+      void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vNw = normalize(mat3(modelMatrix) * normal);
+        vView = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `varying vec3 vNw; varying vec3 vView;
+      void main() { float k = pow(max(0.0, 0.62 + dot(vNw, vView)), 4.0);
+        gl_FragColor = vec4(vec3(0.35, 0.6, 1.0) * k * 0.9, k); }`,
+  });
+}
+function stars(n, r) {
+  let s = 1234567;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pos = [], col = [];
+  for (let i = 0; i < n; i++) {
+    const u = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, q = Math.sqrt(1 - u * u);
+    pos.push(r * q * Math.cos(a), r * u, r * q * Math.sin(a));
+    const b = 0.35 + 0.65 * Math.pow(rnd(), 3), tint = rnd();
+    col.push(b * (tint > 0.85 ? 1 : 0.9), b * 0.93, b * (tint < 0.2 ? 1 : 0.88));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true }));
+}
+// geodetic (deg) -> direction on the textured sphere (lon 0 at +x, east toward -z, north +y)
+const sphereDir = (lat, lon) => {
+  const a = lat * Math.PI / 180, b = lon * Math.PI / 180;
+  return new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(a), -Math.cos(a) * Math.sin(b));
+};
 
 // ---------------------------------------------------------------- orbit scene
-const so = new THREE.Scene(), co = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-co.position.set(0.6, 1.5, 4.6); co.lookAt(0, -0.05, 0);
-const earth = new THREE.Group(); so.add(earth);
-earth.add(new THREE.Mesh(new THREE.SphereGeometry(0.992, 48, 32), new THREE.MeshBasicMaterial({ color: 0xffffff })));
-for (let lat = -60; lat <= 60; lat += 30) {
-  const r = Math.cos(lat * Math.PI / 180), y = Math.sin(lat * Math.PI / 180);
-  earth.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPoints(r, 96, (a, rr) => new THREE.Vector3(rr * Math.cos(a), y, rr * Math.sin(a)))), lineMat(lat ? RULE : INK3)));
-}
-for (let lon = 0; lon < 180; lon += 30) {
-  const g = new THREE.BufferGeometry().setFromPoints(ringPoints(1, 96, a => new THREE.Vector3(Math.cos(a), Math.sin(a), 0)));
-  const m = new THREE.Line(g, lineMat(RULE)); m.rotation.y = lon * Math.PI / 180; earth.add(m);
-}
-earth.rotation.z = 23.4 * Math.PI / 180 * 0.4;
-const orbit = new THREE.Group(); orbit.rotation.x = 51.6 * Math.PI / 180; orbit.rotation.y = -0.5; so.add(orbit);
-const R = 1.32;                                     // altitude not to scale
-const ophi = a => new THREE.Vector3(R * Math.cos(a), 0, R * Math.sin(a));
-orbit.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPoints(R, 160, a => ophi(a))), lineMat(INK3)));
-const PHI_S = 0.35 * Math.PI;                       // the ground station sits under the middle of the contact arc
-let arc = null;
-const arcMat = new THREE.MeshBasicMaterial({ color: REL, transparent: true, opacity: 0.35 });
-function buildArc(halfAngle) {
-  if (arc) { orbit.remove(arc); arc.geometry.dispose(); }
-  const pts = []; for (let i = 0; i <= 40; i++) pts.push(ophi(PHI_S - halfAngle + 2 * halfAngle * i / 40));
-  arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.016, 6), arcMat);
-  orbit.add(arc);
-}
-const station = new THREE.Group(); orbit.add(station);
-{
-  const p = ophi(PHI_S).normalize();
-  station.position.copy(p);
-  const m = edges(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.08, 4), new THREE.MeshBasicMaterial({ color: WASH })));
-  m.position.copy(p.clone().multiplyScalar(0.04)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p);
-  station.add(m);
-}
-const sat = edges(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: WASH })));
-orbit.add(sat);
+const so = new THREE.Scene(), co = new THREE.PerspectiveCamera(36, 1, 0.01, 200);
+so.add(stars(2600, 90));
+const earthO = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), earthMaterial()); so.add(earthO);
+so.add(new THREE.Mesh(new THREE.SphereGeometry(1.06, 64, 48), haloMaterial()));
+const stationM = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+stationM.position.copy(sphereDir(STATION.lat, STATION.lon).multiplyScalar(1.003)); earthO.add(stationM);
+const satDot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+so.add(satDot);
+const pathGeo = new THREE.BufferGeometry();
+const path = new THREE.Line(pathGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
+so.add(path);
 const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: REL, dashSize: 0.05, gapSize: 0.035, transparent: true, opacity: 0 }));
-orbit.add(link);
+const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: 0x8fbaff, dashSize: 0.03, gapSize: 0.02, transparent: true, opacity: 0 }));
+so.add(link);
 
 // ---------------------------------------------------------------- pointing scene
-const sa = new THREE.Scene(), ca = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-ca.position.set(2.7, 1.25, 3.3); ca.lookAt(0, -0.35, 0);
+const sa = new THREE.Scene(), ca = new THREE.PerspectiveCamera(34, 1, 0.01, 400);
+sa.add(stars(1800, 150));
+const ground = new THREE.Group(); sa.add(ground);
+const earthP = new THREE.Mesh(new THREE.SphereGeometry(40, 128, 96), earthMaterial());
+earthP.position.set(0, -44, 0); ground.add(earthP);
+const haloP = new THREE.Mesh(new THREE.SphereGeometry(41.6, 96, 64), haloMaterial()); haloP.position.copy(earthP.position); ground.add(haloP);
+const sun = new THREE.DirectionalLight(0xffffff, 2.6); sa.add(sun); sa.add(sun.target);
+sa.add(new THREE.AmbientLight(0x8899bb, 0.35));
 const body = new THREE.Group(); sa.add(body);
-const faceMat = new THREE.MeshBasicMaterial({ color: WASH });
-body.add(edges(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), faceMat)));
-const panelMat = new THREE.MeshBasicMaterial({ map: hatchTexture() });
-for (const s of [-1, 1]) {
-  const arm = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.25 * s, 0.05, 0), new THREE.Vector3(0.4 * s, 0.05, 0)]), lineMat(INK));
-  body.add(arm);
-  const p = edges(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 0.42), panelMat));
-  p.position.set(s * 0.95, 0.05, 0); body.add(p);
-}
-const dish = edges(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.09, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })));
-dish.position.set(0, 0.36, 0); dish.rotation.x = Math.PI; body.add(dish);
-const lens = edges(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.16, 20), faceMat));
-lens.position.set(0, -0.38, 0); body.add(lens);
-const bore = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.46, 0), new THREE.Vector3(0, -1.7, 0)]), lineMat(INK));
+let modelReady = false, modelFailed = false;
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(new DRACOLoader().setDecoderPath('/vendor/jsm/libs/draco/gltf/'));   // the NASA model is Draco-compressed
+gltfLoader.load('/space/landsat8.glb', gltf => {
+  const m = gltf.scene;
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  m.position.sub(c);
+  const s = 1.7 / Math.max(size.x, size.y, size.z);
+  const holder = new THREE.Group(); holder.add(m); holder.scale.setScalar(s);
+  holder.rotation.set(MODEL_ROT[0], MODEL_ROT[1], MODEL_ROT[2]);
+  body.add(holder); modelReady = true;
+}, undefined, () => { modelFailed = true; });
+// read-only status, for checking the figure from the console
+window.fig3Status = () => ({ webgl: !!renderer, orbit: !!satrec, model: modelReady, modelFailed, frames: drawn3 });
+let drawn3 = 0;
+const MODEL_ROT = [0, 0, 0];                            // the model's own axes to our nadir-down frame
+const boreMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+const bore = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, -3.2, 0)]), boreMat);
 body.add(bore);
-const tgt = new THREE.Group(); sa.add(tgt);           // the commanded direction, fixed: straight down
-tgt.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.46, 0), new THREE.Vector3(0, -1.7, 0)]),
-  new THREE.LineDashedMaterial({ color: REL, dashSize: 0.06, gapSize: 0.04 })));
-tgt.children[0].computeLineDistances();
-const cross = new THREE.Group(); cross.position.set(0, -1.7, 0); tgt.add(cross);
-for (const v of [[1, 0, 0], [0, 0, 1]]) cross.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.12 * v[0], 0, -0.12 * v[2]), new THREE.Vector3(0.12 * v[0], 0, 0.12 * v[2])]), lineMat(REL)));
+const tgtLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, -3.2, 0)]),
+  new THREE.LineDashedMaterial({ color: 0x8fbaff, dashSize: 0.08, gapSize: 0.06 }));
+tgtLine.computeLineDistances(); sa.add(tgtLine);
 
 // ---------------------------------------------------------------- frame
 const ease = (cur, target, dtMs, tauMs) => (reduce.matches || tauMs <= 0) ? target : cur + (target - cur) * (1 - Math.exp(-dtMs / tauMs));
-let lastT = performance.now(), tc0 = null, tcAt = 0, arcHalf = null, shown = { x: 0, y: 0 }, reqPx = null, inPassV = 0;
-let lastDl = null, lastWord = '';
+let cycle0 = null, lastT = performance.now(), anchor = null, lastDl = null, lastWord = '', reqPx = null, linkV = 0, pathAt = 0;
+const shown = { x: 0, y: 0 }, camO = new THREE.Vector3(0.4, 1.6, 3.6), lookO = new THREE.Vector3();
+co.position.copy(camO); co.lookAt(lookO);            // a whole-Earth view until the orbit has loaded
+loadOrbit().catch(() => { satrec = null; });
+
+// Seconds since the first pass began, continuous across cycles (not wrapped).
+function cycleTotal(dl, now) {
+  if (dl !== lastDl) {
+    const tc = dl.in_pass ? dl.pass_s - dl.pass_left_s : dl.pass_s + (dl.period_s - dl.pass_s - dl.next_in_s);
+    const total = (dl.passes - 1) * dl.period_s + tc;
+    const pred = anchor ? anchor.total + (now - anchor.at) / 1000 : total;
+    const err = total - pred;
+    anchor = { total: !anchor || Math.abs(err) > 3 ? total : pred + err * 0.5, at: now };
+    lastDl = dl;
+  }
+  if (frozenAt !== null) return anchor.total;
+  return anchor.total + (now - anchor.at) / 1000;
+}
 function sizeTo(c) {
   const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
   const w = Math.round(r.width * d), h = Math.round(r.height * d);
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; return true; }
   return false;
 }
-function cycleTime(dl, now) {                         // seconds into the 90 s pass cycle
-  if (dl !== lastDl) {                                // a new tick: re-anchor, easing out any error
-    const tc = dl.in_pass ? dl.pass_s - dl.pass_left_s : dl.pass_s + (dl.period_s - dl.pass_s - dl.next_in_s);
-    const pred = tc0 === null ? tc : tc0 + (now - tcAt) / 1000;
-    let err = tc - pred;
-    if (Math.abs(err) > dl.period_s / 2) err -= Math.sign(err) * dl.period_s;
-    tc0 = tc0 === null || Math.abs(err) > 3 ? tc : pred + err * 0.5;
-    tcAt = now; lastDl = dl;
-  }
-  if (frozenAt !== null) return tc0;
-  return ((tc0 + (now - tcAt) / 1000) % dl.period_s + dl.period_s) % dl.period_s;
-}
 
+// Draw only while the figure is on screen, at most 30 times a second: the view must not take
+// CPU from the system it watches (in a software-rendered browser it otherwise stalls the VM).
+let onScreen = true, lastDraw = 0;
+new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }).observe(cv);
 function frame() {
   requestAnimationFrame(frame);
+  if (!onScreen) return;
+  if (performance.now() - lastDraw < 33) return;
+  lastDraw = performance.now(); drawn3++;
   const now = performance.now(), dt = Math.min(100, now - lastT); lastT = now;
   advanceSim();
-  const resized = sizeTo(ov);
-  if (renderer) {
-    const r = cv.getBoundingClientRect();
-    renderer.setPixelRatio(window.devicePixelRatio || 1);
-    if (resized || renderer.domElement.width !== ov.width) renderer.setSize(r.width, r.height, false);
-  }
-  const W = ov.width / (window.devicePixelRatio || 1), H = ov.height / (window.devicePixelRatio || 1);
-  const stacked = W < 640;
-  const vo = stacked ? { x: 0, y: 0, w: W, h: H / 2 } : { x: 0, y: 0, w: W * 0.48, h: H };
-  const va = stacked ? { x: 0, y: H / 2, w: W, h: H / 2 } : { x: W * 0.48, y: 0, w: W * 0.52, h: H };
+  const dpr = window.devicePixelRatio || 1, resized = sizeTo(ov);
+  const W = ov.width / dpr, H = ov.height / dpr, stacked = W < 640;
+  if (renderer && (resized || renderer.domElement.width !== ov.width)) { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
+  const vo = stacked ? { x: 0, y: 0, w: W, h: H / 2 } : { x: 0, y: 0, w: W * 0.5, h: H };
+  const va = stacked ? { x: 0, y: H / 2, w: W, h: H / 2 } : { x: W * 0.5, y: 0, w: W * 0.5, h: H };
 
-  // orbit: satellite position from the space-link cycle
+  // orbit time: one real revolution per demo pass cycle, pass centred on the northernmost point
   const dl = typeof dlState !== 'undefined' ? dlState : null;
-  let inPass = 0, cyc = 0;
-  if (dl && dl.period_s) {
-    const half = Math.PI * dl.pass_s / dl.period_s;
-    if (arcHalf !== half) { buildArc(half); arcHalf = half; }
-    cyc = cycleTime(dl, now);
-    inPass = cyc < dl.pass_s ? 1 : 0;
-    const a = PHI_S - half + 2 * Math.PI * cyc / dl.period_s;
-    sat.position.copy(ophi(a));
-    linkGeo.setFromPoints([sat.position, station.position]); link.computeLineDistances();
+  let date = new Date(), speed = 0, inPass = 0, geo = null;
+  if (dl && dl.period_s && satrec && tRef) {
+    const total = cycleTotal(dl, now);
+    const cycles = (total - dl.pass_s / 2) / dl.period_s;
+    if (cycle0 === null) cycle0 = Math.floor(cycles);          // the shown date starts near today
+    date = new Date(tRef + (cycles - cycle0) * periodMin * 60000);
+    speed = periodMin * 60 / dl.period_s;
+    inPass = dl.in_pass;
   }
-  inPassV = ease(inPassV, inPass, dt, 250);
-  arcMat.opacity = 0.3 + 0.7 * inPassV;
-  link.material.opacity = inPassV;
-  earth.rotation.y += reduce.matches || frozenAt !== null ? 0 : dt / 1000 * 0.05;
+  const gmst = SAT && satrec ? SAT.gstime(date) : 0;
+  const se = sunEci(date), sunW = new THREE.Vector3(se.x, se.z, -se.y).normalize();
+  earthO.rotation.y = gmst;
+  earthO.material.uniforms.sunDir.value.copy(sunW).applyAxisAngle(new THREE.Vector3(0, 1, 0), -gmst);
+  if (satrec) {
+    const p = propagate(date);
+    if (p) {
+      const sp = eciToScene(p);
+      satDot.position.copy(sp);
+      geo = SAT.eciToGeodetic(p, gmst);
+      if (now - pathAt > 1500 || !pathGeo.attributes.position) {   // one revolution around now
+        const pts = [];
+        for (let i = -60; i <= 60; i++) { const q = propagate(new Date(date.getTime() + i * periodMin * 60000 / 120)); if (q) pts.push(eciToScene(q)); }
+        pathGeo.setFromPoints(pts); pathAt = now;
+      }
+      // camera: above and behind the satellite, easing so the turn is smooth
+      const up = sp.clone().normalize();
+      const v = SAT.propagate(satrec, date).velocity, vel = new THREE.Vector3(v.x, v.z, -v.y).normalize();
+      const want = up.clone().multiplyScalar(3.1).add(vel.clone().multiplyScalar(-2.2)).add(up.clone().cross(vel).multiplyScalar(0.9));
+      const wantLook = up.clone().multiplyScalar(0.25);
+      if (reduce.matches) { camO.copy(want); lookO.copy(wantLook); }
+      else { camO.lerp(want, 1 - Math.exp(-dt / 600)); lookO.lerp(wantLook, 1 - Math.exp(-dt / 600)); }
+      co.position.copy(camO); co.up.copy(up); co.lookAt(lookO);
+      const stW = stationM.getWorldPosition(new THREE.Vector3());
+      linkGeo.setFromPoints([sp, stW]); link.computeLineDistances();
+    }
+  }
+  linkV = ease(linkV, inPass, dt, 250); link.material.opacity = 0.9 * linkV;
 
-  // pointing: live, or the held moment
+  // pointing view: the ground below is the real sub-satellite point, lit by the real Sun
+  if (geo) {
+    const lat = geo.latitude * 180 / Math.PI, lon = geo.longitude * 180 / Math.PI;
+    const q = new THREE.Quaternion().setFromUnitVectors(sphereDir(lat, lon), new THREE.Vector3(0, 1, 0));
+    earthP.quaternion.copy(q); haloP.quaternion.copy(q);
+    const sunEcef = sunW.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -gmst);  // in sphere coordinates
+    earthP.material.uniforms.sunDir.value.copy(sunEcef);
+    const sunLocal = sunEcef.clone().applyQuaternion(q);                               // in the view
+    sun.position.copy(sunLocal.clone().multiplyScalar(10));
+  }
   const t1 = viewT();
   const st = stateAt(t1) || { x: 0, y: 0, missing: true };
   shown.x = ease(shown.x, st.x, dt, 140); shown.y = ease(shown.y, st.y, dt, 140);
-  body.rotation.set(shown.y * EXAG * Math.PI / 180, 0, -shown.x * EXAG * Math.PI / 180);
+  const drawn = d => Math.max(-30, Math.min(30, d * EXAG)) * Math.PI / 180;   // never more than 30 degrees on screen
+  body.rotation.set(drawn(shown.y), 0, -drawn(shown.x));
   const mode = (typeof tick !== 'undefined' && tick && tick.sat && tick.sat.mode) || 'nominal';
-  const req = REQ[mode] ?? 0.5;
-  const err = Math.hypot(st.x, st.y);
+  const req = REQ[mode] ?? 0.5, err = Math.hypot(st.x, st.y), over = err > req && !st.missing;
+  boreMat.color.set(over ? 0xff6b5e : 0xffffff);
 
-  // the satellite takes the left 58% of the pointing view, the reticle the rest
-  const vs = { x: va.x, y: va.y + 26, w: va.w * 0.58, h: va.h - 70 };
   if (renderer) {
     renderer.setScissorTest(true);
-    renderer.setClearColor(0xffffff, 1);
-    renderer.clear();
-    for (const [view, scene, cam, base] of [[vo, so, co, 4.9], [vs, sa, ca, 4.5]]) {
+    renderer.setClearColor(0x04060a, 1);
+    for (const [view, scene, cam, fit] of [[vo, so, co, false], [va, sa, ca, true]]) {
       const y = H - view.y - view.h;
-      renderer.setViewport(view.x, y, view.w, view.h);
-      renderer.setScissor(view.x, y, view.w, view.h);
+      renderer.setViewport(view.x, y, view.w, view.h); renderer.setScissor(view.x, y, view.w, view.h);
       cam.aspect = view.w / view.h;
-      // keep the whole subject in frame whatever the shape of the view
-      const dist = base * Math.max(1, 1.4 / cam.aspect);
-      cam.position.setLength(dist);
+      if (fit) {                                         // keep the satellite framed on any shape
+        const dist = 4.6 * Math.max(1, 1.3 / cam.aspect);
+        cam.position.set(0.55, 0.42, 1).normalize().multiplyScalar(dist); cam.lookAt(0, -0.55, 0);
+      }
       cam.updateProjectionMatrix();
       renderer.render(scene, cam);
     }
   }
 
-  // 2D overlay: labels, the pointing reticle and its trail
-  const d = window.devicePixelRatio || 1, g = ov.getContext('2d');
-  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
-  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  g.strokeStyle = C.rule; g.lineWidth = 1;
-  if (stacked) { g.beginPath(); g.moveTo(0, H / 2 + .5); g.lineTo(W, H / 2 + .5); g.stroke(); }
-  else { g.beginPath(); g.moveTo(va.x + .5, 0); g.lineTo(va.x + .5, H); g.stroke(); }
-  // labels sit on a paper halo so they stay legible over the drawing
-  const label = (txt, x, y, f, col) => {
-    g.font = f; g.lineJoin = 'round'; g.strokeStyle = '#ffffff'; g.lineWidth = 4;
-    g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y);
+  // ---------------------------------------------------------------- overlay
+  const g = ov.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const label = (txt, x, y, f, col, align = 'left', maxW) => {
+    g.font = f; g.textAlign = align; g.fillStyle = col;
+    g.shadowColor = 'rgba(0,0,0,0.85)'; g.shadowBlur = 4;
+    g.fillText(txt, x, y, maxW); g.shadowBlur = 0;
   };
-  label('Orbit and ground contact', vo.x + 12, vo.y + 20, font(13, 700), C.ink);
-  label('Pointing', va.x + 12, va.y + 20, font(13, 700), C.ink);
-  label('schematic, altitude not to scale', vo.x + 12, vo.y + 37, font(12.5), C.ink3);
-  if (dl && dl.period_s) {
-    const txt = inPass ? `In contact, ${Math.max(0, Math.round(dl.pass_s - cyc))} s left` : `No contact, next pass in ${Math.round(dl.period_s - cyc)} s`;
-    label(txt, vo.x + 12, vo.y + vo.h - 14, font(13, inPass ? 700 : 400), inPass ? C.rel : C.ink2);
+  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 1; g.beginPath();
+  if (stacked) { g.moveTo(0, H / 2 + .5); g.lineTo(W, H / 2 + .5); } else { g.moveTo(va.x + .5, 0); g.lineTo(va.x + .5, H); }
+  g.stroke();
+  const WHITE = '#f4f6f8', DIM = 'rgba(232,236,240,0.72)', BLUE = '#8fbaff', RED = '#ff6b5e';
+  label('Landsat 8 on its real orbit', vo.x + 12, vo.y + 20, font(13, 700), WHITE);
+  if (satrec && speed) {
+    const iso = date.toISOString().slice(0, 16).replace('T', ' ');
+    label(`SGP4 from published elements · ${iso} UTC · time ×${Math.round(speed)}`, vo.x + 12, vo.y + 37, font(12.5), DIM, 'left', vo.w - 24);
+  } else if (!satrec) label('orbit loading', vo.x + 12, vo.y + 37, font(12.5), DIM);
+  // station label at its projected position, when on the near side
+  const stW = stationM.getWorldPosition(new THREE.Vector3());
+  if (stW.clone().sub(co.position).dot(stW) < 0) {
+    const p = stW.clone().project(co);
+    if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1) {
+      const sx = vo.x + (p.x + 1) / 2 * vo.w, sy = vo.y + (1 - p.y) / 2 * vo.h;
+      if (sy > vo.y + 50 && sy < vo.y + vo.h - 30) label('Svalbard', sx + 8, sy + 4, font(12, 600), '#ffd27a');
+    }
   }
-  // reticle, in the right 42% of the pointing view
-  const rr = Math.min((va.h - 90) * 0.42, va.w * 0.42 * 0.36), cx = va.x + va.w * 0.79, cy = va.y + (va.h - 30) / 2;
-  const target = rr * 0.55;                           // the requirement circle's radius in px
+  {
+    const p = satDot.position.clone().project(co);
+    if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1) {
+      const sx = vo.x + (p.x + 1) / 2 * vo.w, sy = vo.y + (1 - p.y) / 2 * vo.h;
+      if (sy > vo.y + 56 && sy < vo.y + vo.h - 30) label('Landsat 8', sx + 9, sy - 7, font(12, 600), WHITE);
+    }
+  }
+  if (dl && dl.period_s) {
+    const txt = dl.in_pass ? `In contact with Svalbard, ${Math.round(dl.pass_left_s)} s left` : `No contact, next pass in ${Math.round(dl.next_in_s)} s`;
+    label(txt, vo.x + 12, vo.y + vo.h - 14, font(13, dl.in_pass ? 700 : 400), dl.in_pass ? BLUE : DIM, 'left', vo.w - 24);
+  }
+  label('Pointing', va.x + 12, va.y + 20, font(13, 700), WHITE);
+  if (geo) label(`over ${Math.abs(geo.latitude * 180 / Math.PI).toFixed(1)}°${geo.latitude >= 0 ? 'N' : 'S'} ${Math.abs(geo.longitude * 180 / Math.PI).toFixed(1)}°${geo.longitude >= 0 ? 'E' : 'W'}, ${Math.round(geo.height)} km up`, va.x + 12, va.y + 37, font(12.5), DIM, 'left', va.w - 24);
+  // reticle in the lower right of the pointing view
+  const rr = Math.min(va.h * 0.2, va.w * 0.16), cx = va.x + va.w - rr - 18, cy = va.y + va.h - rr - 46;
+  const target = rr * 0.55;
   reqPx = reqPx === null ? target : ease(reqPx, target, dt, 300);
-  const scale = reqPx / req;                          // px per degree
-  g.strokeStyle = C.rule; g.beginPath(); g.arc(cx, cy, rr, 0, 2 * Math.PI); g.stroke();
-  g.beginPath(); g.moveTo(cx - rr, cy); g.lineTo(cx + rr, cy); g.moveTo(cx, cy - rr); g.lineTo(cx, cy + rr); g.stroke();
-  const over = err > req && !st.missing;
-  g.strokeStyle = C.rel; g.lineWidth = 1.5; g.setLineDash([4, 3]);
+  const scale = reqPx / req;
+  g.fillStyle = 'rgba(4,6,10,0.55)'; g.beginPath(); g.arc(cx, cy, rr + 6, 0, 2 * Math.PI); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 1;
+  g.beginPath(); g.arc(cx, cy, rr, 0, 2 * Math.PI); g.moveTo(cx - rr, cy); g.lineTo(cx + rr, cy); g.moveTo(cx, cy - rr); g.lineTo(cx, cy + rr); g.stroke();
+  g.strokeStyle = BLUE; g.lineWidth = 1.5; g.setLineDash([4, 3]);
   g.beginPath(); g.arc(cx, cy, reqPx, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
-  // trail: the last 2 s up to the shown moment
   const pts = hist.filter(p => p.t > t1 - 2000 && p.t <= t1);
-  g.strokeStyle = C.ink3; g.lineWidth = 1; g.beginPath();
+  g.strokeStyle = 'rgba(255,255,255,0.45)'; g.beginPath();
   pts.forEach((p, i) => {
     const px = cx + Math.max(-rr, Math.min(rr, p.x * scale)), py = cy - Math.max(-rr, Math.min(rr, p.y * scale));
     i ? g.lineTo(px, py) : g.moveTo(px, py);
   });
   g.stroke();
-  const dx = cx + Math.max(-rr, Math.min(rr, shown.x * scale)), dy = cy - Math.max(-rr, Math.min(rr, shown.y * scale));
-  g.fillStyle = over ? C.miss : C.ink; g.beginPath(); g.arc(dx, dy, 4, 0, 2 * Math.PI); g.fill();
-  g.textAlign = 'center'; g.font = font(12.5); g.fillStyle = C.ink3;
-  g.fillText(`circle ${req}°`, cx, cy + rr + 18, va.w * 0.4);
-  g.textAlign = 'left';
-  g.font = font(13, 700); g.fillStyle = over ? C.miss : C.ink;
-  g.fillText(st.missing ? 'Pointing: before the model\'s 25 s memory' : `Pointing error ${err < 0.1 ? err.toFixed(3) : err.toFixed(2)}°`, va.x + 12, va.y + va.h - 32, va.w - 24);
-  g.font = font(12.5); g.fillStyle = C.ink3;
-  g.fillText(`requirement ${req}° in ${mode} · rotation drawn ×${EXAG}`, va.x + 12, va.y + va.h - 14, va.w - 24);
-  if (!renderer) {
-    g.fillStyle = C.ink2; g.font = font(13); g.textAlign = 'center';
-    g.fillText('3D view unavailable: this browser has no WebGL.', vo.x + vo.w / 2, vo.y + vo.h / 2);
-  }
-  const word = st.missing ? '' : over ? 'pointing requirement exceeded' : 'pointing within requirement';
+  g.fillStyle = over ? RED : WHITE; g.beginPath();
+  g.arc(cx + Math.max(-rr, Math.min(rr, shown.x * scale)), cy - Math.max(-rr, Math.min(rr, shown.y * scale)), 4, 0, 2 * Math.PI); g.fill();
+  label(`circle ${req}°`, cx, cy + rr + 18, font(12), DIM, 'center');
+  const down = !st.missing && st.gap > 1000;          // no attitude_ctl job finished for over a second
+  label(st.missing ? 'Pointing: before the model\'s 25 s memory'
+        : down ? `Attitude control not running (no job for ${(st.gap / 1000).toFixed(1)} s)`
+        : `Pointing error ${err < 0.1 ? err.toFixed(3) : err.toFixed(2)}°`,
+        va.x + 12, va.y + va.h - 32, font(13, 700), over || down ? RED : WHITE, 'left', va.w - rr * 2 - 50);
+  label(`requirement ${req}° in ${mode} · illustrative, drawn ×${EXAG}`, va.x + 12, va.y + va.h - 14, font(12.5), DIM, 'left', va.w - rr * 2 - 50);
+  if (!renderer) label('3D view unavailable: this browser has no WebGL.', W / 2, H / 2, font(13), WHITE, 'center');
+  else if (modelFailed) label('Landsat 8 model failed to load', va.x + va.w / 2, va.y + va.h / 2, font(13), DIM, 'center');
+  const word = st.missing ? '' : down ? 'attitude control not running' : over ? 'pointing requirement exceeded' : 'pointing within requirement';
   if (word !== lastWord) {
     const el = document.getElementById('pointword');
-    el.textContent = word; el.className = 'riskword' + (over ? ' miss' : '');
+    el.textContent = word; el.className = 'riskword' + (over || down ? ' miss' : '');
     lastWord = word;
   }
 }
