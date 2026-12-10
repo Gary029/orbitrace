@@ -1,0 +1,3 @@
+orbitraced: active, 30 incident(s), up 360 s
+task               deadline      p50      p95      max   misses  state
+attitude_ctl         10.0ms   1.53ms   1.95ms   2.80ms      597  CUSUM shift in response time

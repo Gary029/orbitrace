@@ -1,4 +1,8 @@
 build/
+.impeccable/mocks/
+.impeccable/decision-payload.json
+.impeccable/brief-dashboard.md
+ground/data/
 *.o
 *.kev
 __pycache__/

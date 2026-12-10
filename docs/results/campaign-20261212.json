@@ -1,0 +1,36 @@
+{
+ "runs": 30,
+ "correct": 25,
+ "false_alarms": 1,
+ "latency_ms": {
+  "drift": {
+   "median": 421.29011,
+   "max": 431.200421,
+   "n": 9
+  },
+  "inversion": {
+   "median": 106.4618985,
+   "max": 123.018838,
+   "n": 10
+  },
+  "slow-server": {
+   "median": 80.747271,
+   "max": 116.98417,
+   "n": 6
+  }
+ },
+ "confusion": {
+  "drift": {
+   "self_drift": 9
+  },
+  "inversion": {
+   "priority_inversion": 10
+  },
+  "slow-server": {
+   "slow_server": 6
+  },
+  "ai-spike": {
+   "missed": 5
+  }
+ }
+}

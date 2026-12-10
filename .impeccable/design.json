@@ -1,0 +1,397 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T15:07:01+00:00",
+  "title": "Design System: Orbitrace ground station",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Figure Ink",
+        "canonical": "#111315",
+        "oklch": "oklch(18.5% 0.005 248)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242526",
+          "#404244",
+          "#5f6164",
+          "#808385",
+          "#a3a5a7",
+          "#c8c9cb",
+          "#edeef0"
+        ]
+      },
+      "miss": {
+        "role": "secondary",
+        "displayName": "Deadline Red",
+        "canonical": "#c42b23",
+        "oklch": "oklch(53.7% 0.190 29)",
+        "tonalRamp": [
+          "#220000",
+          "#4c0202",
+          "#7c130e",
+          "#ae261f",
+          "#d64e42",
+          "#f08072",
+          "#ffafa2",
+          "#ffddd3"
+        ]
+      },
+      "release": {
+        "role": "tertiary",
+        "displayName": "Release Blue",
+        "canonical": "#1f5fae",
+        "oklch": "oklch(48.9% 0.141 256)",
+        "tonalRamp": [
+          "#000a21",
+          "#06244a",
+          "#174178",
+          "#2961a8",
+          "#4b83ce",
+          "#79a7e5",
+          "#a8ccfc",
+          "#d8f1ff"
+        ]
+      },
+      "risk": {
+        "role": "tertiary",
+        "displayName": "Risk Amber",
+        "canonical": "#9a5a00",
+        "oklch": "oklch(52.9% 0.119 64)",
+        "tonalRamp": [
+          "#180600",
+          "#3a1c00",
+          "#613600",
+          "#8b5206",
+          "#af7334",
+          "#cc9a6a",
+          "#e8c19c",
+          "#ffe9d0"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Containment Green",
+        "canonical": "#2c6a49",
+        "oklch": "oklch(47.4% 0.084 158)",
+        "tonalRamp": [
+          "#010f06",
+          "#0e2c1c",
+          "#224c35",
+          "#386e50",
+          "#599070",
+          "#85b196",
+          "#b1d3bd",
+          "#def5e6"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#4a5057",
+        "oklch": "oklch(42.8% 0.014 252)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222529",
+          "#3e4247",
+          "#5c6268",
+          "#7d838a",
+          "#a1a6ab",
+          "#c6c9ce",
+          "#eceff2"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Tertiary Ink",
+        "canonical": "#6b7178",
+        "oklch": "oklch(54.6% 0.013 252)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#3e4247",
+          "#5c6268",
+          "#7d8389",
+          "#a1a5ab",
+          "#c6c9ce",
+          "#eceff2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#d9dcdf",
+        "oklch": "oklch(89.3% 0.005 248)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242526",
+          "#404244",
+          "#5f6164",
+          "#808385",
+          "#a3a5a7",
+          "#c8c9cb",
+          "#edeef0"
+        ]
+      },
+      "rule-2": {
+        "role": "neutral",
+        "displayName": "Faint Hairline",
+        "canonical": "#eceef0",
+        "oklch": "oklch(94.8% 0.003 248)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#a4a5a6",
+          "#c8c9ca",
+          "#eeeeef"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "#f5f6f7",
+        "oklch": "oklch(97.3% 0.002 248)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#414243",
+          "#606162",
+          "#818283",
+          "#a4a5a6",
+          "#c8c9ca",
+          "#eeeeef"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The culprit's thread name at the top of each finding; once per finding."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Figure titles and the Findings heading; 17px under 640px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Product name in the status line."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Page default; finding cause sentences in 600."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Status values, buttons, statistics values, risk word, action lines."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Figcaptions (max 110ch), control-group headings, canvas lane names at 700."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Canvas axis ticks and sub-labels, table headers, notes, metadata; 600 for canvas finding tags and wait-chain labels."
+      }
+    },
+    "shadows": [],
+    "strokes": [
+      {
+        "name": "rule-structural",
+        "value": "1.5px solid #111315",
+        "purpose": "Status line base, each finding, buttons, the stacked Findings column."
+      },
+      {
+        "name": "rule-frame",
+        "value": "1px solid #111315",
+        "purpose": "Figure canvas frames."
+      },
+      {
+        "name": "rule-hairline",
+        "value": "1px solid #d9dcdf",
+        "purpose": "Column split, controls and report dividers, older-finding rows."
+      },
+      {
+        "name": "focus-ring",
+        "value": "2px solid #1f5fae, offset 2px",
+        "purpose": "Keyboard focus on every control."
+      }
+    ],
+    "canvas": {
+      "hatch": "6px tile, 1.1px Figure Ink diagonal at 45deg; execution outline 1.2px Figure Ink",
+      "releaseArrow": "1.6px Release Blue, open chevron 4px",
+      "missArrow": "2px Deadline Red, open chevron 5px, plus a horizontal overrun line",
+      "findingRule": "dashed [4,3] Deadline Red, 1.8px open / 1.2px other",
+      "waitArrow": "1.8px Figure Ink, dashed [5,3] for pre-emption, 3px origin dot",
+      "labelBox": "rgba(255,255,255,0.94) behind 12.5px 600 text",
+      "frozenTint": "rgba(31,95,174,0.10)",
+      "riskRule": "dashed [5,4] Risk Amber at 70% of deadline",
+      "deadlineRule": "1.5px Deadline Red",
+      "grid": "alternating Hairline / Faint Hairline every 25 ms"
+    },
+    "motion": [
+      {
+        "name": "press",
+        "value": "translateY(1px) on :active, no transition",
+        "purpose": "Button press feedback. Live figures redraw every animation frame; no decorative motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack",
+        "value": "1100px"
+      },
+      {
+        "name": "narrow",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Outlined word-in-a-box button for every control (fault injection, containment, freeze).",
+      "html": "<button class=\"ds-btn\" type=\"button\">Advise only</button>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-btn{font:600 14px/1.45 var(--sans);color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:6px 12px;cursor:pointer}.ds-btn:hover{background:var(--wash)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--release);outline-offset:2px}"
+    },
+    {
+      "name": "Button, pressed toggle",
+      "kind": "button",
+      "refersTo": "button-pressed",
+      "description": "Ink-filled state of a toggle button, e.g. Freeze while the figure is held (label reads Resume).",
+      "html": "<button class=\"ds-btn ds-btn-pressed\" type=\"button\" aria-pressed=\"true\">Resume</button>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-btn{font:600 14px/1.45 var(--sans);color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:6px 12px;cursor:pointer}.ds-btn:hover{background:var(--wash)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--release);outline-offset:2px}.ds-btn-pressed,.ds-btn-pressed:hover{background:var(--ink);color:var(--paper)}"
+    },
+    {
+      "name": "Button, disabled",
+      "kind": "button",
+      "refersTo": "button-disabled",
+      "description": "Fault buttons while an injection runs.",
+      "html": "<button class=\"ds-btn\" type=\"button\" disabled>AI spike</button>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-btn{font:600 14px/1.45 var(--sans);color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:6px 12px;cursor:pointer}.ds-btn:hover{background:var(--wash)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--release);outline-offset:2px}.ds-btn:disabled{color:var(--ink-3);border-color:var(--rule);background:var(--paper);cursor:default;transform:none}"
+    },
+    {
+      "name": "Status line",
+      "kind": "nav",
+      "refersTo": "status-stat",
+      "description": "Full-width top line of label/value pairs closed by a 1.5px ink rule; link square green when live, red when lost.",
+      "html": "<header class=\"ds-top\"><div class=\"ds-name\">Orbitrace<span>ground station</span></div><div class=\"ds-stat ds-link\">Link <b>live, target</b></div><div class=\"ds-stat\">Mode <b>Contain</b></div><div class=\"ds-stat\">Incidents <b>3</b></div><div class=\"ds-stat ds-link ds-lost\">Link <b>lost 4 s ago</b></div></header>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;padding:14px 28px 12px;border-bottom:1.5px solid var(--ink);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--paper)}.ds-name{font-weight:700;font-size:18px;letter-spacing:-0.01em}.ds-name span{font-weight:400;color:var(--ink-2);margin-left:6px}.ds-stat{font-size:14px;color:var(--ink-2);white-space:nowrap}.ds-stat b{color:var(--ink);font-weight:600}.ds-link b::before{content:\"\";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--ok);vertical-align:1px}.ds-lost b{color:var(--miss)}.ds-lost b::before{background:var(--miss)}"
+    },
+    {
+      "name": "Figure head and caption",
+      "kind": "custom",
+      "refersTo": "figure-frame",
+      "description": "Numbered figure title with risk word and control, a framed white canvas, and a caption with an inline key.",
+      "html": "<figure class=\"ds-fig\"><div class=\"ds-fighead\"><h2>Figure 1. Schedule of the flight software on CPU 1, last 250 ms</h2><span class=\"ds-risk\">deadline at risk</span></div><div class=\"ds-canvas\"></div><figcaption><span class=\"ds-key\"><svg width=\"14\" height=\"12\" viewBox=\"0 0 10 12\" aria-hidden=\"true\"><path d=\"M5 12V2M2 5l3-3 3 3\" fill=\"none\" stroke=\"#1f5fae\" stroke-width=\"1.6\"/></svg>release (every 10 ms)</span><span class=\"ds-key\"><svg width=\"14\" height=\"12\" viewBox=\"0 0 10 12\" aria-hidden=\"true\"><path d=\"M5 0v10M2 7l3 3 3-3\" fill=\"none\" stroke=\"#c42b23\" stroke-width=\"1.8\"/></svg>missed deadline</span> Each lane is read from that thread's CPU-time clock.</figcaption></figure>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-fig{margin:0;font:15px/1.45 var(--sans);color:var(--ink);font-variant-numeric:tabular-nums}.ds-fighead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px 16px;margin-bottom:8px}.ds-fighead h2{margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em}.ds-risk{font-size:14px;font-weight:600;color:var(--risk)}.ds-canvas{height:120px;border:1px solid var(--ink);background:repeating-linear-gradient(90deg,var(--paper) 0 47px,var(--rule-2) 47px 48px)}.ds-fig figcaption{font-size:13px;color:var(--ink-2);margin-top:8px;max-width:110ch}.ds-key{display:inline-flex;align-items:center;gap:5px;margin-right:12px;white-space:nowrap}"
+    },
+    {
+      "name": "Finding tag",
+      "kind": "chip",
+      "refersTo": "finding-tag",
+      "description": "Red numbered tag on a dashed red rule marking a finding's moment in Figure 1.",
+      "html": "<div class=\"ds-tagwrap\"><span class=\"ds-rule\"></span><span class=\"ds-tag\">Finding 65</span></div>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-tagwrap{position:relative;height:60px;width:140px;background:var(--paper)}.ds-rule{position:absolute;left:10px;top:0;bottom:0;border-left:1.8px dashed var(--miss)}.ds-tag{position:absolute;left:14px;top:2px;height:18px;line-height:18px;padding:0 6px;background:var(--miss);color:var(--paper);font:600 12.5px var(--sans)}"
+    },
+    {
+      "name": "Finding",
+      "kind": "card",
+      "refersTo": "finding-culprit",
+      "description": "A finding in the Findings column: culprit name first, lateness in red, cause, chain, action in green, metadata.",
+      "html": "<div class=\"ds-finding\"><div class=\"ds-fwho\">hk_logger</div><div class=\"ds-fsub\">Finding 65 · Priority inversion · <b>attitude_ctl late 77.0 ms</b></div><p class=\"ds-cause\">Probable cause: hk_logger held telemetry_lock while ai_detector kept it off the CPU.</p><ol><li>attitude_ctl is blocked in MsgSend to bus_server</li><li>bus_server waits on lock telemetry_lock held by hk_logger</li></ol><div class=\"ds-act\">Action: boosted lock holder hk_logger from prio 10 to 50</div><div class=\"ds-meta\">Verdict 69 ms after the risk was raised, 40 of 40 samples agree.</div><button class=\"ds-btn ds-btn-sm\" type=\"button\">Show in Figure 1</button></div>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-btn{font:600 14px/1.45 var(--sans);color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:6px 12px;cursor:pointer}.ds-btn:hover{background:var(--wash)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--release);outline-offset:2px}.ds-finding{border-top:1.5px solid var(--ink);padding:12px 0 14px;font:15px/1.45 var(--sans);color:var(--ink);font-variant-numeric:tabular-nums;max-width:352px}.ds-fwho{font-size:26px;font-weight:700;line-height:1.15;letter-spacing:-0.02em;overflow-wrap:anywhere}.ds-fsub{font-size:14px;color:var(--ink-2);margin-top:2px}.ds-fsub b{color:var(--miss);font-weight:600}.ds-cause{margin:8px 0 6px;font-weight:600}.ds-finding ol{margin:6px 0 8px;padding-left:20px;font-size:14px;color:var(--ink-2)}.ds-act{font-size:14px;font-weight:600;color:var(--ok)}.ds-meta{font-size:12.5px;color:var(--ink-3);margin-top:6px}.ds-btn-sm{margin-top:8px;font-size:13px;padding:4px 10px}"
+    },
+    {
+      "name": "Statistics table",
+      "kind": "custom",
+      "refersTo": "status-stat",
+      "description": "Borderless numeric table under Figure 2: grey labels over bold tabular values.",
+      "html": "<table class=\"ds-nums\"><tr><th>p50</th><th>p95</th><th>deadline</th><th>misses</th></tr><tr><td>1.54 ms</td><td>2.22 ms</td><td>10 ms</td><td>740</td></tr></table>",
+      "css": ":host{--paper:#ffffff;--ink:#111315;--ink-2:#4a5057;--ink-3:#6b7178;--rule:#d9dcdf;--rule-2:#eceef0;--wash:#f5f6f7;--release:#1f5fae;--miss:#c42b23;--risk:#9a5a00;--ok:#2c6a49;--sans:\"TeX Gyre Heros\",\"Helvetica Neue\",Helvetica,Arial,sans-serif} .ds-nums{border-collapse:collapse;font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}.ds-nums td,.ds-nums th{padding:3px 22px 3px 0;text-align:left}.ds-nums th{font-weight:400;color:var(--ink-3);font-size:12.5px}.ds-nums td{font-weight:600}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Scheduling Diagram",
+    "overview": "The live system is drawn the way real-time scheduling papers draw a schedule: one lane per thread, diagonal-hatched execution blocks, release arrows pointing up, missed-deadline arrows pointing down, set in black ink on white paper with a hairline grey time grid. The page is a printed figure that happens to update ten times a second. It refuses the category's dark panel-grid observability dashboard: there are no tiles, no cards, no glow, no gauges. Figures are numbered and titled (\"Figure 1. ...\"), and the prose under them is set like a figure caption.\n\nDensity is high but calm. Normal operation is black, white and grey; colour enters only as signal (a release, a miss, a risk, a containment), and the deadline red is the colour that leads. The structure is carried by rules (1.5px ink for the frames that matter, 1px grey for everything else), never by fills or shadows. Every colour state is paired with a word, because video compression and colour-blind viewers both erase hue.",
+    "keyCharacteristics": [
+      "White paper, black ink, hairline grey grid; flat, no shadows, no rounded panels.",
+      "Execution drawn as diagonal hatching, not solid fills.",
+      "Four signal colours with fixed meanings; red leads, the others support.",
+      "One sans family (TeX Gyre Heros, served locally) with tabular figures everywhere.",
+      "Numbered figures with titles and captions; findings lead with the culprit's name."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Binding Rule",
+        "body": "Each signal colour has exactly one meaning: blue is release, red is deadline/miss/culprit, amber is risk, green is containment or health. A colour is never reused decoratively or for a second meaning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Word Beside Every Colour Rule",
+        "body": "No state is carried by hue alone: every red, amber or green mark has a text label next to it (a role word on the lane, \"deadline\", \"at risk, 70%\", \"Action:\", \"lost 4 s ago\").",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Normal Rule",
+        "body": "With no incident in view the page is ink and grey plus blue release ticks; red appears only when something is late.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "One sans family in two weights does all the work; hierarchy comes from size and weight steps, not from a second face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "All numbers are set with tabular figures (in CSS and on canvas, which shares the same font stack) so live values hold their columns.",
+        "section": "typography"
+      },
+      {
+        "name": "The Figure Caption Rule",
+        "body": "Every chart is a numbered figure with a sentence-case title stating what, where and over what window, followed by a caption that includes its key (inline swatches) and how to read it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rule, Not Fill Rule",
+        "body": "Separation is a line: 1.5px Figure Ink for structure that matters (status line base, each finding, buttons, the stacked Findings column), 1px Figure Ink for figure frames, 1px Hairline for secondary division. Never a shadow, never a tinted panel.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do draw execution as diagonal hatching in Figure Ink with a 1.2px outline and a stepped top, never as a solid colour bar.",
+      "Do keep each signal colour to its one meaning: Release Blue for releases and focus, Deadline Red for deadlines, misses and culprits, Risk Amber for at-risk, Containment Green for actions and health.",
+      "Do put a text label beside every coloured state.",
+      "Do number and title every chart as a figure and give it a caption with an inline key.",
+      "Do lead every finding with the culprit's name in Display type (26px, 700).",
+      "Do separate with rules (1.5px ink for structure, 1px hairline otherwise) and keep surfaces white.",
+      "Do keep the CSS custom properties and the canvas colour table identical."
+    ],
+    "donts": [
+      "Don't build a dark dashboard, tiles, cards or panel grids; this is a figure on paper.",
+      "Don't add shadows, glows, gradients or tinted panels.",
+      "Don't round anything beyond the 3px button corner.",
+      "Don't introduce a second typeface or load fonts from the network.",
+      "Don't use red for anything that is not late, missed or culpable."
+    ]
+  }
+}

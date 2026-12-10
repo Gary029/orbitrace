@@ -1,0 +1,6 @@
+add_executable(orbictl orbictl.c)
+add_executable(campaign campaign.c)
+target_link_libraries(campaign fswcommon)
+add_executable(thrcpu thrcpu.c)
+add_executable(otbench otbench.c)
+target_link_libraries(otbench orbitrace)

@@ -1,0 +1,3 @@
+orbitraced: active, 53 incident(s), up 361 s, monitor CPU 2.19% of one core
+task               deadline      p50      p95      max   misses  state
+attitude_ctl         10.0ms   1.53ms   1.87ms   5.05ms      869  ok
