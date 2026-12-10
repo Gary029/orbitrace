@@ -1,0 +1,15 @@
+Orbitrace QNX probe
+[INFO] cpus: 2 CPU(s) in syspage
+[PASS] runmask: pin to CPU 0: ok
+[PASS] tracelogger: present in PATH
+[INFO] ham: not found (use own supervisor)
+[INFO] uid: running as root
+[PASS] clockcycles: cycles_per_sec=1996268088, 10 ms sleep measured 10771 us
+[PASS] heartbeat_cost: 8.9 ns per ClockCycles()+store (target < 1000 ns)
+[PASS] thread_cpu_clock: ClockId(pid, tid=2) read 50.2 ms of CPU (expected ~50)
+[PASS] procfs_state_mutex: rc=0 state=13 (STATE_MUTEX=13)
+[PASS] procfs_state_sem: rc=0 state=17 (STATE_SEM=17)
+[PASS] priority_inheritance: holder priority=30 real_priority=10 (expected 30 / 10)
+[PASS] sporadic_cap: capped thread used 26.8% of CPU 0 (budget 2/10 ms = 20%)
+
+9 passed, 0 failed

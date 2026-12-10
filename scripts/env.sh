@@ -10,6 +10,7 @@ fi
 # shellcheck disable=SC1091
 source "$QNX_SDP_DIR/qnxsdp-env.sh"
 export ORBITRACE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export ORBITRACE_IMAGE_DIR="$ORBITRACE_ROOT/build/qemu"
+# Keep the VM image on the Linux filesystem (not /mnt/c): faster and keeps permissions.
+export ORBITRACE_IMAGE_DIR="${ORBITRACE_IMAGE_DIR:-$HOME/orbitrace-image}"
 echo "QNX_HOST=$QNX_HOST"
 echo "QNX_TARGET=$QNX_TARGET"

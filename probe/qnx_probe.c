@@ -108,6 +108,7 @@ static void check_clockcycles(void)
     uint64_t t0 = now_ns();
     for (int i = 0; i < N; i++) sink[i & 255] = ClockCycles();
     double ns = (double)(now_ns() - t0) / N;
+    (void)sink[0];
     report(ns < 1000.0, "heartbeat_cost",
            "%.1f ns per ClockCycles()+store (target < 1000 ns)", ns);
 }

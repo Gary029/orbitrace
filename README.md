@@ -7,8 +7,8 @@ on the QNX target, detects timing drift before a deadline is missed, follows the
 through the kernel to the thread that actually caused it, contains that thread without a
 reset, and saves a black-box trace of the moments before the fault.
 
-> Status: day 1 of the QNX Global Hackathon build (10 December 2026). The repository holds
-> the build setup and a capability probe; the daemon, library and dashboard follow.
+> Status: day 1 of the QNX Global Hackathon build (10 December 2026). The build setup and a
+> capability probe run on QNX 8.0 in QEMU; the daemon, library and dashboard follow.
 
 ## Build and run
 
@@ -27,6 +27,23 @@ bash scripts/image.sh build && bash scripts/image.sh run
 bash scripts/build.sh
 bash scripts/deploy.sh
 ```
+
+## Day-1 results on QNX 8.0 (QEMU x86_64, KVM, 2 vCPUs)
+
+`probe/qnx_probe.c` checks, on the target, every QNX mechanism Orbitrace depends on.
+Full output: [docs/results/2026-12-10-qemu-probe.txt](docs/results/2026-12-10-qemu-probe.txt).
+
+| Check | Result |
+| --- | --- |
+| Heartbeat cost (`ClockCycles()` + store) | 8.9 ns per call (target < 1 µs) |
+| Another thread's CPU time via `ClockId(pid, tid)` | 50.2 ms read for a 50 ms busy loop |
+| Blocked state via `devctl(DCMD_PROC_TIDSTATUS)` | `STATE_MUTEX` and `STATE_SEM` reported correctly |
+| Priority inheritance visible in procfs | holder `priority=30`, `real_priority=10` |
+| `SchedSet(SCHED_SPORADIC)` CPU cap, budget 2 ms / 10 ms | hog held to 26.8% of its CPU |
+| `ThreadCtl(_NTO_TCTL_RUNMASK)` pinning, `tracelogger` present | pass |
+| High Availability Manager (`ham`) on the image | not present: Orbitrace uses its own restart supervisor |
+
+9 of 9 checks passed, on two separate boots.
 
 ## Repository layout
 

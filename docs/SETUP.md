@@ -53,23 +53,32 @@ bash scripts/host-setup.sh
    **QNX Software Development Platform SDP 8.0 > QNX Software Development Platform SDP 8.0**,
    install to `~/qnx800` with the **Conservative** installation policy.
 
-## 5. Build and boot the QEMU target
+## 5. Build and boot the QEMU target (terminal 1)
 
 ```bash
 cd /mnt/c/Users/marve/orbitrace
 source scripts/env.sh          # set QNX_SDP_DIR first if SDP is not in ~/qnx800
-mkqnximage --help=brief        # check the options your SDP accepts
-bash scripts/image.sh build
-bash scripts/image.sh run
-bash scripts/image.sh ip
+bash scripts/image.sh build    # about 10 seconds
+bash scripts/image.sh run      # keep this terminal open while you work
 ```
+
+`host-setup.sh` installs libvirt, whose `virbr0` bridge gives the VM an address by DHCP
+(this is what `mkqnximage`'s QEMU launcher expects). Two WSL2 quirks are handled by the scripts:
+
+- WSL2 stops background processes when the command that started them exits, so
+  `image.sh run` stays in the foreground for as long as the VM runs.
+- If Ubuntu was restarted in the background, `virbr0` can survive while libvirt's DHCP
+  server is gone, and the VM then never gets an IP. `scripts/net-up.sh` (called by
+  `image.sh run`) detects this and resets the network.
 
 Built images have users `root`, `qnxuser` and `user1`..`user6`; each password equals its
 user name. With `--ssh-ident`, root logs in without a password.
 
-## 6. Build and run the day-1 probe
+## 6. Build and run the day-1 probe (terminal 2)
 
 ```bash
+cd /mnt/c/Users/marve/orbitrace && source scripts/env.sh
+bash scripts/image.sh ip       # the VM's address from libvirt's DHCP leases
 bash scripts/build.sh
 bash scripts/deploy.sh         # copies qnx_probe to the target, runs it as root
 ```

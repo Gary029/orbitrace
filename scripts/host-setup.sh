@@ -6,7 +6,19 @@ set -euo pipefail
 echo "== Installing host packages (QEMU, build tools, Python) =="
 sudo apt-get update
 sudo apt-get install -y qemu-system-x86 qemu-utils cmake make build-essential \
-    python3 python3-venv python3-pip openssh-client rsync
+    python3 python3-venv python3-pip openssh-client rsync \
+    net-tools bridge-utils libvirt-clients libvirt-daemon-system \
+    libgtk-3-0 libxtst6 libnss3 libasound2
+
+echo "== QEMU networking: libvirt's virbr0 bridge with DHCP (what mkqnximage expects) =="
+# WSL needs systemd for libvirtd: /etc/wsl.conf -> [boot] systemd=true (Ubuntu 22.04 WSL default).
+sudo systemctl enable --now libvirtd || true
+sudo virsh net-autostart default || true
+sudo virsh net-start default 2>/dev/null || true
+sudo mkdir -p /etc/qemu
+grep -qs '^allow virbr0' /etc/qemu/bridge.conf || echo 'allow virbr0' | sudo tee -a /etc/qemu/bridge.conf
+sudo chown root:root /usr/lib/qemu/qemu-bridge-helper
+sudo chmod u+s /usr/lib/qemu/qemu-bridge-helper
 
 echo "== Checking hardware acceleration =="
 if [ -e /dev/kvm ]; then
