@@ -62,6 +62,8 @@
   table.rg td:first-child { font-weight: 600; }
   table.rg td { white-space: nowrap; }
   table.rg td.free { color: var(--ink-3); text-align: left; font-weight: 400; }
+  table.rg td.over { color: var(--miss); font-weight: 600; }
+  table.rg .na { color: var(--ink-3); font-size: 12.5px; }
   table.rg tr.bad td { color: var(--miss); }
   table.rg td .crit { font-weight: 400; color: var(--ink-3); font-size: 12.5px; margin-left: 6px; }
   .rgnote { font-size: 13px; color: var(--ink-2); margin: 8px 0 0; max-width: 110ch; }
@@ -87,6 +89,12 @@
   #pass { height: 44px; }
   .dlline { font-size: 13px; color: var(--ink-2); margin: 6px 0 0; }
   .dlline b { color: var(--ink); font-weight: 600; }
+  .passsum { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); font-size: 14px; }
+  .passsum:empty { display: none; }
+  .passsum .h { font-size: 12.5px; color: var(--ink-3); }
+  .passsum p { margin: 3px 0 0; }
+  .passsum b { font-weight: 600; }
+  .passsum .bad { color: var(--miss); font-weight: 600; }
   .dl { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
   .dl.down { color: var(--release); }
   .esc { border-top: 1.5px solid var(--miss); padding: 10px 0 12px; }
@@ -219,7 +227,7 @@
       <div class="fighead"><h2>Table 1. Rate groups on CPU 1</h2></div>
       <table class="rg" aria-label="Rate groups">
         <thead><tr><th>Task</th><th>Period</th><th>Prio</th><th>CPU per job</th><th class="opt">Share of CPU</th>
-          <th>p95 response</th><th class="opt">Deadline</th><th>Misses</th></tr></thead>
+          <th>p95 response</th><th title="Response time exceeded less than once in 10^9 jobs, from an extreme-value fit">Worst, 1 in 10⁹</th><th class="opt">Deadline</th><th>Misses</th></tr></thead>
         <tbody id="rgrows"><tr><td colspan="8" class="free">waiting for orbitraced</td></tr></tbody>
       </table>
       <p class="rgnote" id="rgnote"></p>
@@ -258,6 +266,7 @@
       <h2>Space link</h2>
       <canvas id="pass" aria-label="Ground passes"></canvas>
       <p class="dlline" id="dlline">-</p>
+      <div class="passsum" id="passsum"></div>
     </section>
     <h2>Findings</h2>
     <div id="feed"><div class="empty">No findings yet. Every job has met its deadline.</div></div>
@@ -348,6 +357,7 @@ function renderRateGroups(m) {
     return `<tr${bad ? ' class="bad"' : ''}><td>${esc(t.name)}${t.critical ? '<span class="crit">critical</span>' : ''}</td>` +
       `<td>${t.period_ms >= 1000 ? (t.period_ms / 1000) + ' s' : t.period_ms + ' ms'}</td><td>${t.prio}</td>` +
       `<td>${fmtMs(t.run_ms)}</td><td class="opt">${share.toFixed(1)} %</td><td>${fmtMs(t.p95)}</td>` +
+      `<td${t.pwcet_ms > t.deadline_ms ? ' class="over"' : ''}>${t.pwcet_ms >= 0 ? fmtMs(t.pwcet_ms) : '<span class="na">learning</span>'}</td>` +
       `<td class="opt">${t.deadline_ms >= 1000 ? (t.deadline_ms / 1000) + ' s' : t.deadline_ms + ' ms'}</td>` +
       `<td>${t.misses.toLocaleString('en-US')}</td></tr>`;
   }).join('');
@@ -360,7 +370,12 @@ function renderRateGroups(m) {
       (s.order_ok ? 'Critical tasks follow rate-monotonic order: a shorter period has the higher priority.'
                   : `<span class="bad">Priority order is not rate-monotonic: ${esc(s.note)}.</span> ` +
                     'Harmless while that task is short; a long job will make the faster task miss.');
-    if ($('rgnote').innerHTML !== note) $('rgnote').innerHTML = note;
+    const crit = ts.find(t => t.critical && t.pwcet_ms >= 0 && t.period_ms <= 20);
+    const evt = crit ? ` <b>${esc(crit.name)}</b>: response exceeded once in 10⁹ jobs estimated at ` +
+      `${fmtMs(crit.pwcet_ms)}, deadline-miss probability ${crit.p_miss < 1e-15 ? 'below 10⁻¹⁵' : crit.p_miss.toExponential(1)} ` +
+      `per job (Gumbel fit of ${crit.evt_blocks} block maxima of 50 jobs, this mode; measurement-based, not a proof).` : '';
+    const full = note + evt;
+    if ($('rgnote').innerHTML !== full) $('rgnote').innerHTML = full;
   }
 }
 
@@ -695,7 +710,8 @@ function findingHtml(v) {
 // Whether this finding has reached the ground over the space link yet.
 function dlHtml(inc) {
   const d = downlinked.get(inc);
-  if (d) return `<div class="dl down">Downlinked in pass ${d.pass}, ${Math.round(d.waited_s)} s after detection.</div>`;
+  if (d) return `<div class="dl down">Downlinked in pass ${d.pass}, ${Math.round(d.waited_s)} s after detection` +
+    (d.pus ? `, as CCSDS packet ${d.seq} with PUS ${d.pus}, ${d.octets} octets, CRC checked.` : '.') + `</div>`;
   if (!dlState) return '';
   return `<div class="dl">On board, waiting for the space link${dlState.in_pass ? ' (sending now)' : `: next pass in ${Math.round(dlState.next_in_s)} s`}.</div>`;
 }
@@ -787,7 +803,8 @@ $('freeze').onclick = () => {
 function linkState() {
   const age = (Date.now() - lastRx) / 1000, live = lastRx && age < 2;
   $('linkbox').classList.toggle('lost', !live);
-  $('target').textContent = !lastRx ? 'waiting for data' : live ? `live, ${target || 'target'}`
+  $('target').textContent = !lastRx ? 'waiting for data' : live && target === 'replay' ? 'replay of a recorded session'
+    : live ? `live, ${target || 'target'}`
     : `lost ${Math.round(age)} s ago`;
 }
 
@@ -833,7 +850,30 @@ async function init() {
   }, 1000);
 }
 function noteDownlink(d) {
-  if (d.rec && d.rec.kind === 'finding') downlinked.set(d.rec.i, { pass: d.pass, waited_s: d.waited_s });
+  if (d.rec && d.rec.kind === 'finding')
+    downlinked.set(d.rec.i, { pass: d.pass, waited_s: d.waited_s, pus: d.packet && d.packet.pus,
+                              seq: d.packet && d.packet.seq, octets: d.bytes });
+  if (d.rec && d.rec.kind === 'summary') renderPassSummary(d.pass, d.rec);
+}
+
+// The on-board pass summary, in words. Every number comes from the record; nothing is added.
+function renderPassSummary(pass, s) {
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const causes = Object.entries(s.causes || {}).sort((a, b) => b[1] - a[1])
+    .map(([c, n]) => `${n} ${(CAUSE[c] || c).toLowerCase()}`).join(', ');
+  const mins = s.since_s >= 120 ? `${Math.round(s.since_s / 60)} min` : `${Math.round(s.since_s)} s`;
+  const lines = [];
+  lines.push(s.findings
+    ? `<b>${plural(s.findings, 'finding')}</b>${causes ? ` (${esc(causes)})` : ''}${s.escalations ? `, <span class="bad">${plural(s.escalations, 'escalation')} to safe mode</span>` : ''}.`
+    : 'No findings: every critical task met its deadlines.');
+  if (s.findings && s.worst && s.worst.task)
+    lines.push(`Most serious: ${esc(s.worst.task)} late ${s.worst.late.toFixed(1)} ms, ` +
+      `${esc((CAUSE[s.worst.cause] || s.worst.cause).toLowerCase())}${s.worst.culprit && s.worst.culprit !== s.worst.task ? ` by ${esc(s.worst.culprit)}` : ''} (finding ${s.worst.i}).`);
+  const misses = Object.entries(s.misses || {}).map(([t, n]) => `${esc(t)} ${n}`).join(', ');
+  if (misses) lines.push(`Missed deadlines: ${misses}.`);
+  lines.push(`Longest gap between watchdog kicks: ${s.wdt_ms} ms. Mode at pass start: ${esc(s.mode || '-')}.`);
+  $('passsum').innerHTML = `<div class="h">Pass ${pass} summary, sent first, covering the last ${mins}</div>` +
+    lines.map(l => `<p>${l}</p>`).join('');
 }
 function frame() { drawSched(); drawResp(); drawPass(); requestAnimationFrame(frame); }
 init(); requestAnimationFrame(frame);

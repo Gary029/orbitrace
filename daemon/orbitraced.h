@@ -39,6 +39,11 @@ typedef struct {
     int      ever_baselined;      /* deadline checks run from the first baseline on */
     uint64_t settle_until_ns;     /* statistical tests pause briefly after a mode change */
     int      prio;                /* current real priority, refreshed by the reporter */
+    /* extreme value statistics (sampler.c): maxima of blocks of EVT_BLOCK jobs, this mode */
+#define EVT_BLOCK  50
+#define EVT_KEEP   64
+    double   evt_max[EVT_KEEP], evt_cur;
+    int      evt_nb, evt_pos, evt_cnt;
     double   cusum;
     /* Drift is confirmed only when the CPU time per job stays high AND keeps rising:
      * a busy VM host makes it bump up and stop, a growing workload keeps climbing. */
@@ -138,6 +143,7 @@ typedef struct {
     int             nstall;
     /* watchdog: longest time without a kick since the last report */
     uint64_t        wdt_worst_ns;
+    uint64_t        wdt_worst_pass_ns;   /* the same, since the last ground pass */
     int             escalations;
     /* space link: pass every dl_period_s, lasting dl_pass_s, at dl_rate bytes/s */
     int             dl_period_s, dl_pass_s, dl_rate;
@@ -154,6 +160,10 @@ extern g_t g;
 void *sampler_main(void *arg);
 void  task_stats(task_state_t *t, double *p50, double *p95, double *max, double *last);
 double task_run_recent(task_state_t *t, int k);
+/* Probabilistic worst-case response (measurement-based, Gumbel fit of block maxima): the
+ * response time exceeded with probability p per job, and the per-job deadline-miss
+ * probability. Returns 0 when there are too few blocks yet. */
+int    task_pwcet(task_state_t *t, double p, double *pwcet_ms, double *p_miss);
 
 /* procinfo.c */
 int   snap_take(snap_t *s);
@@ -164,8 +174,13 @@ uint64_t thr_cpu_ns(int pid, int tid);
 
 /* downlink.c */
 void  downlink_config(int period_s, int pass_s, int rate);
-void  downlink_queue(int sev, int incident, const char *json_body);
+/* event IDs in PUS service 5 reports: 0x0100 + cause for findings, 0x0200 for escalations */
+#define EVT_FINDING    0x0100
+#define EVT_ESCALATION 0x0200
+void  downlink_queue(int sev, int incident, int event_id, const char *json_body);
 void  downlink_step(uint64_t now, dl_state_t *st, void (*send)(const char *));
+void  downlink_note_finding(const verdict_t *v);   /* counted for the next pass summary */
+void  downlink_note_escalation(void);
 
 /* blame.c */
 void *blamer_main(void *arg);

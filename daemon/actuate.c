@@ -45,12 +45,22 @@ static uint64_t last_restart_ns;
 typedef struct { int used, task, incident; uint64_t misses0, t0; char what[OTD_TXT]; } follow_t;
 static follow_t follows[8];
 static uint64_t last_escalation_ns;
+static int escalated_before;   /* separate flag: a time of 0 is a valid time (CBMC, verify/P5) */
 
 void escalate(int incident, const char *why)
 {
+    /* Called from the sampler (watchdog) and the undo thread (follow-ups): the gap check and
+     * its update must be one step, or both threads could request safe mode. */
+    static pthread_mutex_t esc_lock = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&esc_lock);
     uint64_t now = ot_now_ns();
-    if (last_escalation_ns && now - last_escalation_ns < ESCALATE_GAP) return;
+    if (escalated_before && now - last_escalation_ns < ESCALATE_GAP) {
+        pthread_mutex_unlock(&esc_lock);
+        return;
+    }
+    escalated_before = 1;
     last_escalation_ns = now;
+    pthread_mutex_unlock(&esc_lock);
     g.escalations++;
     ot_mode_t *m = &g.shm->mode;
     int can = !g.advise_only && m->names[m->safe_mode][0];
@@ -130,6 +140,9 @@ static int save_sched(action_t *a)
     thr_t t;
     if (thr_status(a->pid, a->tid, &t, NULL) == -1) return -1;
     memset(&a->orig, 0, sizeof(a->orig));
+    /* A sporadic thread's budget has to come back on undo too (found by CBMC, verify/P4):
+     * read the full parameters, and do not touch a thread whose budget cannot be read. */
+    if (t.policy == SCHED_SPORADIC && SchedGet(a->pid, a->tid, &a->orig) == -1) return -1;
     a->orig.sched_priority = t.real_prio;
     a->orig_policy = t.policy;
     return 0;
@@ -170,7 +183,14 @@ void actuate(verdict_t *v)
         a->pid = v->culprit_pid; a->tid = v->culprit_tid; a->kind = v->cause;
         snprintf(a->who, sizeof(a->who), "%s", v->culprit);
         int saved = save_sched(a) == 0;
-        if (saved && reorder) {
+        /* blame computed rm_prio from a snapshot; if the culprit's priority has dropped
+         * since (an inherited boost ended), "reordering" would raise it (found by CBMC,
+         * verify/P1). Only ever move it down. */
+        if (saved && reorder && v->rm_prio >= a->orig.sched_priority) {
+            snprintf(v->action, sizeof(v->action),
+                     "advise only (%s already at prio %d, at or below %d)",
+                     v->culprit, a->orig.sched_priority, v->rm_prio);
+        } else if (saved && reorder) {
             struct sched_param p;
             memset(&p, 0, sizeof(p));
             p.sched_priority = v->rm_prio;

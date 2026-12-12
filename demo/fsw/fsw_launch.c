@@ -66,6 +66,20 @@ static void *watchdog(void *arg)
         fflush(stdout);
         ctl->wdt_kick_ns = now + 2000000000ull;   /* boot grace before the next check */
         for (int i = 0; i < NKIDS; i++) if (kids[i].pid > 0) kill(kids[i].pid, SIGKILL);
+        /* A real reset reboots the computer and clears RAM, including any lock a killed process
+         * was holding. Re-create the shared store lock the way boot does; without this, a lock
+         * held by a killed hk_logger stays locked forever and the "reset" loops (campaign
+         * 20261222, advise-only run: 216 resets). */
+        struct timespec settle = { 0, 50000000L };
+        nanosleep(&settle, NULL);
+        pthread_mutexattr_t a;
+        pthread_mutexattr_init(&a);
+        pthread_mutexattr_setpshared(&a, PTHREAD_PROCESS_SHARED);
+        pthread_mutexattr_setprotocol(&a, PTHREAD_PRIO_NONE);
+        memset(&ctl->store_lock, 0, sizeof(ctl->store_lock));
+        pthread_mutex_init(&ctl->store_lock, &a);
+        pthread_mutexattr_destroy(&a);
+        ctl->logger_holding = 0;
     }
     return NULL;
 }

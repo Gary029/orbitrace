@@ -27,7 +27,10 @@ Orbitrace runs **on the QNX target** and makes that diagnosis while the system k
 5. **Black box**: the kernel tracer runs in ring mode; each incident freezes the last few
    hundred milliseconds into a `.kev` file next to the verdict.
 6. **Store and forward**: on orbit the ground sees the satellite only during passes. Findings
-   wait on board in a severity-ranked queue and go down within the pass's byte budget.
+   wait on board in a severity-ranked queue and go down within the pass's byte budget, as
+   **CCSDS Space Packets with ECSS PUS-C telemetry** (events TM[5,x], a pass summary as
+   housekeeping TM[3,25], CRC-16 checked on the ground). Each pass opens with an on-board
+   **summary** of everything since the last one.
 7. **Ground station + AI analyst**: a live dashboard, and Claude turning each verdict into a
    plain-English incident report with a suggested fix, on the ground, never in the flight path.
 
@@ -37,13 +40,59 @@ nominal, imaging, downlink) with a separate timing baseline per mode so a mode c
 mistaken for a fault, a **hardware watchdog**, and **platform stalls** (when the whole processor
 loses time, no flight task is blamed).
 
+It also runs next to **NASA's core Flight System (cFS)** on QNX 8.0, watching its apps
+through cFE's own performance markers ([integrations/cfs](integrations/cfs/README.md)),
+estimates each task's **probabilistic worst-case response** live (extreme value theory),
+has its containment logic **checked with the CBMC model checker** (critical tasks are never
+throttled, every action is undone, safe mode is never requested twice in 20 s), and the ground station speaks **MCP** (so Claude can answer "why did attitude_ctl miss its
+deadlines?") and **OpenTelemetry** (Grafana, Jaeger, any OTLP collector).
+
 Category: **Developer Tooling & Host Tools** (QNX Global Hackathon 2026).
+
+### Try it without QNX (2 minutes)
+
+A recorded 6-minute session (30 blind faults, containment on) plays into the real dashboard.
+Needs only Python 3:
+
+```sh
+git clone https://github.com/Gary029/orbitrace && cd orbitrace/ground
+python3 server.py --replay ../docs/replay/orbitrace-session.jsonl.gz
+# open http://localhost:8080 (fault buttons are disabled in a replay)
+```
 
 ## Results (QNX 8.0, QEMU x86_64, KVM, 2 vCPUs)
 
-**Blind fault campaigns on the final build: 58 of 60 correct, 0 false alarms** in about 12
-minutes of fault-free running, with all five faults and the mission timeline cycling through
-nominal, imaging and downlink modes. `campaign` picks the fault, the moment and the gap at
+**Containment cuts lost control cycles by 88% and prevented every watchdog reset.** The same
+blind sequence of 30 faults (seed 20261222) ran twice: once with Orbitrace in advise-only
+mode (it finds and reports but never acts, so the flight software suffers as if nothing were
+watching), once with containment on. For each fault, `campaign` counted `attitude_ctl`'s
+jobs from the fault's start to 1 s after its end (400 control cycles); a cycle is lost when
+its job missed the 10 ms deadline or never ran.
+
+| Fault | Runs | Cycles lost, advise only | Cycles lost, contained | Reduction | Watchdog resets, advise / contained |
+| --- | --- | --- | --- | --- | --- |
+| Pathfinder inversion | 5 | 398 | 24 | 94% | 5 / 0 |
+| Slow server | 4 | 317 | 16 | 95% | 0 / 0 |
+| AI spike | 8 | 116 | 4 | 97% | 0 / 0 |
+| Star tracker lost | 9 | 45 | 3 | 93% | 0 / 0 |
+| Drift | 4 | 53 | 61 | none (by design: Orbitrace only advises when the critical task itself slows) | 0 / 0 |
+| **All** | 30 | **929** | **108** | **88%** | **5 / 0** |
+
+Every advise-only inversion ran long enough for the hardware watchdog to reset the flight
+software, so its jobs count as lost rather than late (which is why its worst response looks
+small in [containment-20261222.md](docs/results/containment-20261222.md)). Diagnosis in the
+two runs: 26/30 contained, 29/30 advise-only; three of the four contained misses were a star
+tracker loss while an earlier reorder of `nav_filter` was still protecting `attitude_ctl`.
+
+A first version of this comparison found a flaw in the demo, not in Orbitrace: the simulated
+watchdog reset killed `hk_logger` while it held the shared lock and, unlike a real reboot,
+left the lock locked, so resets looped (216 of them). The reset now re-creates the lock as a
+reboot would; the corrected run is the one above.
+
+**Blind diagnosis: 58 of 60 correct with 0 false alarms** over seeds 20261220-21 (about 12
+minutes of fault-free running), with all five faults and the mission timeline cycling through
+nominal, imaging and downlink modes; the latest build, with the downlink packets and the
+worst-case estimate added, scored 26/30 and 29/30 on seed 20261222 (above). `campaign` picks the fault, the moment and the gap at
 random and writes the answer key to a file `orbitraced` never reads; `ground/score.py`
 compares afterwards. Every campaign we ran is listed below, including the bad ones.
 
@@ -69,6 +118,8 @@ own 100 ms deadline: Orbitrace reported nothing. Arguably right, but it is a mis
 
 | Seed | Build | Correct | False alarms | Report |
 | --- | --- | --- | --- | --- |
+| 20261222 | final + CCSDS packets, pass summary, worst-case estimate; containment on | 26 / 30 | 1 | [campaign-20261222-contain.md](docs/results/campaign-20261222-contain.md) |
+| 20261222 | same, advise only | 29 / 30 | 0 | [campaign-20261222-advise.md](docs/results/campaign-20261222-advise.md) |
 | 20261221 | final | 30 / 30 | 0 | [campaign-20261221.md](docs/results/campaign-20261221.md) |
 | 20261220 | final | 28 / 30 | 0 | [campaign-20261220.md](docs/results/campaign-20261220.md) |
 | 20261219 | modes, rate groups, downlink; before two drift and clock fixes | 27 / 30 | 1 | [campaign-20261219.md](docs/results/campaign-20261219.md) |
@@ -158,10 +209,11 @@ On the target, the demo flight software runs on CPU 1 and the monitor on CPU 0:
 | Part | Path | What it is |
 | --- | --- | --- |
 | Heartbeat library | [`lib/liborbitrace`](lib/liborbitrace) | `ot_job_begin/end`, lock registry, shared memory `/orbitrace` |
-| Daemon | [`daemon/`](daemon) | `sampler.c` detect, per-mode baselines, watchdog, platform stalls · `blame.c` wait-chain walk, rate-monotonic check · `actuate.c` contain and escalate · `report.c` black box, schedulability, UDP, command channel · `downlink.c` store and forward |
+| Daemon | [`daemon/`](daemon) | `sampler.c` detect, per-mode baselines, watchdog, platform stalls, worst-case estimate · `blame.c` wait-chain walk, rate-monotonic check · `actuate.c` contain and escalate · `report.c` black box, schedulability, UDP, command channel · `downlink.c` store and forward, CCSDS/PUS, pass summary |
+| cFS integration | [`integrations/cfs`](integrations/cfs/README.md) | NASA cFS on QNX 8.0 with Orbitrace hooks in cFE perf markers and OSAL mutexes |
 | Demo flight software | [`demo/fsw`](demo/fsw) | 8 processes in 3 rate groups + `fsw_launch` supervisor and watchdog + `fsw_inject` |
 | Tools | [`tools/`](tools) | `orbictl` (QNX named channel), `campaign` (blind fault campaign), `otbench` (library cost), `thrcpu` (one thread's CPU share) |
-| Ground | [`ground/`](ground) | `server.py` dashboard, `analyst.py` Claude incident reports, `score.py` campaign scoring |
+| Ground | [`ground/`](ground) | `server.py` dashboard, record and replay · `analyst.py` Claude incident reports · `mcp_server.py` MCP · `otel.py` OpenTelemetry · `ccsds.py` packet decoding · `score.py`, `compare.py` campaign scoring |
 | Probe | [`probe/`](probe) | day-1 check of every QNX mechanism used |
 | Codelab | [`docs/codelab`](docs/codelab/catch-a-priority-inversion.md) | "Catch a priority inversion on QNX 8.0 in 30 minutes" |
 
@@ -209,9 +261,51 @@ python3 ground/server.py                  # open http://localhost:8080
 ```
 
 Inject a fault from the dashboard, or on the target:
-`/data/orbitrace/bin/fsw_inject <ai-spike|inversion|slow-server|drift>`;
+`/data/orbitrace/bin/fsw_inject <ai-spike|inversion|slow-server|drift|nav-search>`;
 check with `/data/orbitrace/bin/orbictl status`. Reproduce the results table:
-`bash scripts/bench.sh 30`.
+`bash scripts/bench.sh 30`. The containment comparison: run `campaign 30 <seed>` once after
+`target-run.sh start <ground_ip> -a` (advise only) and once after a plain `start`, then
+`python3 ground/compare.py answers-advise.csv answers-contain.csv`.
+
+Ground station options: `--record FILE.jsonl.gz` saves a session, `--replay FILE.jsonl.gz`
+plays one with no target, `--otlp http://localhost:4318` also exports OpenTelemetry.
+
+### Ask Claude about the system (MCP)
+
+[`ground/mcp_server.py`](ground/mcp_server.py) is a read-only Model Context Protocol server
+(standard library only). In this repo Claude Code picks it up from [`.mcp.json`](.mcp.json);
+elsewhere: `claude mcp add orbitrace -- python3 /path/to/orbitrace/ground/mcp_server.py`. Tools:
+`get_status`, `list_findings`, `get_finding` (with the wait chain and the containment rule),
+`get_pass_summaries`, `get_escalations`, `get_campaign_results`, `explain_cause`. It cannot
+inject faults or change containment: a person stays in charge of the target.
+
+### Standards and analysis on board
+
+- **CCSDS Space Packets, ECSS PUS-C** ([`daemon/downlink.c`](daemon/downlink.c),
+  [`ground/ccsds.py`](ground/ccsds.py)): APID 200, sequence counts, PUS-C TM secondary header
+  with CUC time, CRC-16-CCITT checked on the ground. Findings are TM[5,2] (at risk) or TM[5,3]
+  (missed), escalations TM[5,4], the pass summary TM[3,25]. Event data rides as compact JSON
+  after the event or structure ID instead of a mission database's binary encoding.
+- **Probabilistic worst-case response** ([`daemon/sampler.c`](daemon/sampler.c), `task_pwcet`):
+  maxima of blocks of 50 response times, fitted live with a Gumbel distribution (method of
+  moments), give the response exceeded once in 10^9 jobs and the per-job deadline-miss
+  probability, per task and per mission mode (Table 1). Measurement-based: it assumes the
+  samples are independent and identically distributed, which a certification-grade analysis
+  must test; this one does not.
+- **OpenTelemetry** ([`ground/otel.py`](ground/otel.py)): findings as traces (the wait chain
+  as span events), escalations as ERROR logs, misses, p95 and the worst-case estimate as
+  metrics, over OTLP/HTTP JSON. Checked against a local receiver, not yet against a real
+  collector.
+- **Formal verification with CBMC** ([`verify/`](verify/README.md)): the real, unmodified
+  `daemon/actuate.c` is compiled against models of the QNX calls and checked by bounded model
+  checking. Proven within the stated bounds: a critical task is never killed, throttled or
+  boosted, and a rate-monotonic reorder only ever lowers it; advise-only mode changes nothing;
+  the action tables are memory-safe after any history; every action is undone with the
+  thread's original policy, priority and sporadic budget; safe mode is requested at most once
+  per 20 s. The first run found three real gaps (a reorder that could *raise* a critical
+  thread whose priority had dropped since blame's snapshot, a sporadic budget lost on undo, and
+  a rate limit that ignored an escalation at clock 0); all three are fixed and all nine proofs
+  now pass (`bash verify/run.sh`, about an hour).
 
 **AI incident reports** use Claude Opus 5.5 through the Anthropic Python SDK
 (`pip install anthropic`, then `ant auth login` or `ANTHROPIC_API_KEY`). Without credentials
@@ -254,7 +348,13 @@ such: [docs/prior-art.md](docs/prior-art.md).
 - Wait chains are followed through message passing and through locks that use the
   liborbitrace wrappers (semaphores and `PTHREAD_PRIO_NONE` mutexes have no kernel-visible
   owner). Kernel-only waits (interrupts, page faults) are reported as "unknown".
+- The CBMC proofs cover `daemon/actuate.c` only, single-threaded, within bounds (up to 4
+  calls, or one call from an arbitrary state), and against our models of the QNX calls, not
+  the real kernel.
 - The black box needs `tracelogger` on the image (present in `mkqnximage` images).
+- cFS ran next to Orbitrace and was monitored, but no fault was injected into cFS yet, and
+  cFS's default priorities (183 to 253) sit above Orbitrace's own threads (58 to 60): a flight
+  integration must put the monitor above what it watches.
 
 ## Licence
 

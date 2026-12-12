@@ -8,7 +8,9 @@
  */
 #include "orbitraced.h"
 
+#include <errno.h>
 #include <math.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +50,31 @@ void task_stats(task_state_t *t, double *p50, double *p95, double *max, double *
     *p95 = tmp[(int)(n * 0.95) < n ? (int)(n * 0.95) : n - 1];
     *max = tmp[n - 1];
     *last = t->resp_ms[(t->pos + OTD_WIN - 1) % OTD_WIN];
+}
+
+/* Measurement-based probabilistic timing analysis, in its simplest form: the maxima of blocks
+ * of EVT_BLOCK response times are fitted with a Gumbel distribution by the method of moments
+ * (beta = s*sqrt(6)/pi, mu = mean - 0.5772*beta). A block's maximum exceeds x with
+ * probability 1 - exp(-exp(-(x-mu)/beta)); for a single job that is about 1/EVT_BLOCK of it.
+ * Not checked here: the independence and identical distribution the method assumes, which a
+ * certification-grade analysis must test (see README). */
+int task_pwcet(task_state_t *t, double p, double *pwcet_ms, double *p_miss)
+{
+    int n = t->evt_nb;
+    if (n < 20) return 0;
+    double m = 0, s2 = 0;
+    for (int i = 0; i < n; i++) m += t->evt_max[i];
+    m /= n;
+    for (int i = 0; i < n; i++) s2 += (t->evt_max[i] - m) * (t->evt_max[i] - m);
+    double sd = sqrt(s2 / (n - 1));
+    double beta = sd * sqrt(6.0) / M_PI;
+    if (beta < 1e-6) beta = 1e-6;
+    double mu = m - 0.5772156649 * beta;
+    double pb = 1.0 - pow(1.0 - p, EVT_BLOCK);          /* per-block exceedance */
+    *pwcet_ms = mu - beta * log(-log(1.0 - pb));
+    double D = t->deadline_ns / 1e6;
+    *p_miss = (1.0 - exp(-exp(-(D - mu) / beta))) / EVT_BLOCK;
+    return 1;
 }
 
 double task_run_recent(task_state_t *t, int k)
@@ -127,6 +154,15 @@ static void add_job(task_state_t *t, double resp, double run, uint64_t rel_ns, u
         t->fresh_ms[t->nfresh++] = resp;
     }
 
+    if (fin_ns >= t->settle_until_ns) {                  /* block maxima for the EVT fit */
+        if (resp > t->evt_cur) t->evt_cur = resp;
+        if (++t->evt_cnt == EVT_BLOCK) {
+            t->evt_max[t->evt_pos] = t->evt_cur;
+            t->evt_pos = (t->evt_pos + 1) % EVT_KEEP;
+            if (t->evt_nb < EVT_KEEP) t->evt_nb++;
+            t->evt_cur = 0; t->evt_cnt = 0;
+        }
+    }
     if (fin_ns < t->settle_until_ns) {
         /* a job straddling a mode change belongs to neither baseline */
     } else if (!t->baselined) {
@@ -171,6 +207,7 @@ static void switch_mode(task_state_t *t, int mode, uint64_t now)
     t->cusum = 0;
     t->drift_since_ns = 0; t->drift_ok = 0;
     t->n = 0; t->pos = 0;                      /* the recent-jobs window restarts in the new mode */
+    t->evt_nb = t->evt_pos = t->evt_cnt = 0; t->evt_cur = 0;   /* and so does the EVT sample */
     t->settle_until_ns = now + 500000000ull;   /* jobs straddling the switch are not evidence */
 }
 
@@ -204,6 +241,7 @@ static void check_watchdog(uint64_t now)
     if (now <= kick) return;
     uint64_t since = now - kick;
     if (since > g.wdt_worst_ns) g.wdt_worst_ns = since;
+    if (since > g.wdt_worst_pass_ns) g.wdt_worst_pass_ns = since;
     static uint64_t warned_kick;
     if (since > to * 3 / 4 && warned_kick != kick) {
         warned_kick = kick;
@@ -213,6 +251,8 @@ static void check_watchdog(uint64_t now)
         escalate(0, why);
     }
 }
+
+static uint64_t last_alive_check[OT_MAX_TASKS];
 
 static void sample_once(void)
 {
@@ -224,6 +264,19 @@ static void sample_once(void)
         ot_task_t *st = &g.shm->tasks[i];
         task_state_t *t = &g.tasks[i];
         if (__atomic_load_n(&st->active, __ATOMIC_ACQUIRE) != 1) continue;
+        /* A task whose process has died is retired: it will never release another job, and
+         * waiting for one produced findings like "SCH_LAB late 130 s" after cFS stopped.
+         * Checked every 500 ms; a restarted process re-registers into the freed slot. */
+        if (now - last_alive_check[i] > 500000000ull) {
+            last_alive_check[i] = now;
+            if (st->pid > 0 && kill(st->pid, 0) == -1 && errno == ESRCH) {
+                __atomic_store_n(&st->active, 0, __ATOMIC_RELEASE);
+                t->active = 0;
+                printf("orbitraced: %s (pid %d) exited; no longer watched\n", st->name, st->pid);
+                fflush(stdout);
+                continue;
+            }
+        }
         if (!t->active || t->pid != st->pid) {         /* new task or restarted */
             int keep_base = t->active && strcmp(t->name, st->name) == 0;
             task_state_t old = *t;

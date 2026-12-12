@@ -11,6 +11,7 @@ Orbitrace ground station (F6). Python standard library only.
 Usage: python3 ground/server.py [--port 8080] [--udp 5555] [--no-ai]
 """
 import argparse
+import gzip
 import json
 import os
 import queue
@@ -21,6 +22,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import analyst
+import ccsds
+import otel
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # TeX Gyre Heros (GUST Font License), served locally: the page loads nothing from the network
@@ -68,6 +71,12 @@ def run_analyst(v, enabled):
     broadcast({"type": "report", "incident": v["incident"], "report": report})
 
 
+REPLAY = None          # path of the recording being replayed, when not live
+OTEL = None            # otel.Exporter when --otlp is given
+OTEL_T0 = time.time_ns()
+recorder = None        # (gzip file, start time) while recording
+
+
 def udp_loop(port, ai_enabled):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("0.0.0.0", port))
@@ -78,8 +87,39 @@ def udp_loop(port, ai_enabled):
             msg = json.loads(data.decode())
         except ValueError:
             continue
+        if recorder:
+            f, t0 = recorder
+            f.write(json.dumps([round(time.time() - t0, 3), msg], separators=(",", ":")) + "\n")
+            if msg.get("type") != "tick" or int(msg.get("t", 0) * 10) % 20 == 0:
+                f.flush()      # readable even if the server is stopped mid-recording
+        handle(msg, addr[0], ai_enabled, vlog)
+
+
+def replay_loop(path, ai_enabled):
+    """Play a recording into the dashboard at its own pace, then start it again.
+    Each loop restarts orbitraced's clock, which the dashboard already treats as a restart."""
+    vlog = open(os.devnull, "w")
+    while True:
+        start = time.time()
+        with gzip.open(path, "rt") as f:
+            lines = iter(f)
+            while True:
+                try:
+                    line = next(lines)
+                    dt, msg = json.loads(line)
+                except (StopIteration, EOFError, ValueError):
+                    break                 # end of file, or the cut-off last line of a stopped recording
+                wait = start + dt - time.time()
+                if wait > 0:
+                    time.sleep(wait)
+                handle(msg, "replay", ai_enabled, vlog)
+        time.sleep(2)
+
+
+def handle(msg, source, ai_enabled, vlog):
+    if True:
         with lock:
-            state["target"] = addr[0]
+            state["target"] = source
             state["last_rx"] = time.time()
             if msg.get("type") == "tick":
                 prev = state["tick"]
@@ -89,6 +129,8 @@ def udp_loop(port, ai_enabled):
                     state["escalations"], state["downlinked"] = [], []
                     broadcast({"type": "reset"})
                 state["tick"] = msg
+                if OTEL:
+                    OTEL.tick(msg, OTEL_T0)
                 state["recent"] = (state.get("recent", []) + [msg])[-200:]   # last 20 s
                 for t in msg.get("tasks", []):
                     for r in t.get("fresh", []):
@@ -97,21 +139,42 @@ def udp_loop(port, ai_enabled):
             elif msg.get("type") == "verdict":
                 if any(v["incident"] == msg["incident"] and v["detect_ns"] == msg["detect_ns"]
                        for v in state["verdicts"]):
-                    continue
+                    return
                 state["verdicts"].append(msg)
                 state["verdicts"] = state["verdicts"][-200:]
                 vlog.write(json.dumps(msg) + "\n")
                 vlog.flush()
                 threading.Thread(target=run_analyst, args=(msg, ai_enabled), daemon=True).start()
+                if OTEL:
+                    OTEL.finding(msg)
             elif msg.get("type") == "escalation":
                 state["escalations"] = (state.get("escalations", []) + [msg])[-50:]
+                if OTEL:
+                    OTEL.escalation(msg)
             elif msg.get("type") == "downlink":
-                # what really reached the ground over the pass-limited space link
+                # What really reached the ground over the pass-limited space link: a CCSDS
+                # Space Packet with PUS-C telemetry. Only a packet that checks out is used.
+                if "pkt" in msg:
+                    try:
+                        p = ccsds.decode(bytes.fromhex(msg["pkt"]))
+                    except ValueError as e:
+                        state.setdefault("bad_packets", []).append({"error": str(e), "pass": msg.get("pass")})
+                        return
+                    if not p["crc_ok"]:
+                        state["crc_errors"] = state.get("crc_errors", 0) + 1
+                        return
+                    rec = p.pop("rec")
+                    msg = {"type": "downlink", "pass": msg["pass"], "waited_s": msg["waited_s"],
+                           "bytes": p["octets"], "incident": rec.get("i", 0),
+                           "sev": {(3, 25): -1, (5, 4): 0, (5, 3): 1}.get((p["service"], p["subtype"]), 2),
+                           "packet": p, "rec": rec}
                 state["downlinked"] = (state.get("downlinked", []) + [msg])[-200:]
         broadcast(msg)
 
 
 def send_cmd(cmd):
+    if REPLAY:
+        return "replaying a recording: there is no target to command"
     with lock:
         target = state["target"]
     if not target:
@@ -122,6 +185,8 @@ def send_cmd(cmd):
 
 
 def inject(fault, ms):
+    if REPLAY:
+        return "replaying a recording: faults cannot be injected (the recording already has them)"
     with lock:
         target = state["target"]
     if not target:
@@ -168,6 +233,8 @@ class Handler(BaseHTTPRequestHandler):
                                    "history": state["history"][-3000:],
                                    "recent": state.get("recent", []),
                                    "escalations": state.get("escalations", []),
+                                   "link_errors": {"crc": state.get("crc_errors", 0),
+                                                   "malformed": len(state.get("bad_packets", []))},
                                    "downlinked": state.get("downlinked", []),
                                    "link_age": time.time() - state["last_rx"] if state["last_rx"] else None})
             return self.send(200, body)
@@ -219,9 +286,26 @@ def main():
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--udp", type=int, default=5555)
     ap.add_argument("--no-ai", action="store_true", help="use the template report, never call Claude")
+    ap.add_argument("--record", metavar="FILE.jsonl.gz", help="save everything received from orbitraced")
+    ap.add_argument("--otlp", metavar="URL",
+                    help="also export to an OpenTelemetry collector, e.g. http://localhost:4318")
+    ap.add_argument("--replay", metavar="FILE.jsonl.gz",
+                    help="no target needed: play a recording into the dashboard, in a loop")
     a = ap.parse_args()
-    threading.Thread(target=udp_loop, args=(a.udp, not a.no_ai), daemon=True).start()
-    print(f"Orbitrace ground station: http://localhost:{a.port}  (UDP {a.udp})", flush=True)
+    global REPLAY, recorder, OTEL
+    if a.otlp:
+        OTEL = otel.Exporter(a.otlp)
+        print(f"exporting OpenTelemetry (OTLP/HTTP JSON) to {a.otlp}", flush=True)
+    if a.replay:
+        REPLAY = a.replay
+        threading.Thread(target=replay_loop, args=(a.replay, not a.no_ai), daemon=True).start()
+        print(f"Orbitrace ground station, replaying {a.replay}: http://localhost:{a.port}", flush=True)
+    else:
+        if a.record:
+            recorder = (gzip.open(a.record, "wt", compresslevel=6), time.time())
+            print(f"recording to {a.record}", flush=True)
+        threading.Thread(target=udp_loop, args=(a.udp, not a.no_ai), daemon=True).start()
+        print(f"Orbitrace ground station: http://localhost:{a.port}  (UDP {a.udp})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", a.port), Handler).serve_forever()
 
 

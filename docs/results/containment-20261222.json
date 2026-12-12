@@ -1,0 +1,115 @@
+{
+ "same_sequence": true,
+ "advise": {
+  "inversion": {
+   "runs": 5,
+   "misses": 0,
+   "skipped": 398,
+   "lost": 398,
+   "worst_ms": 4.72,
+   "median_worst_ms": 4.07,
+   "wdt_resets": 5
+  },
+  "slow-server": {
+   "runs": 4,
+   "misses": 317,
+   "skipped": 0,
+   "lost": 317,
+   "worst_ms": 59.51,
+   "median_worst_ms": 52.445,
+   "wdt_resets": 0
+  },
+  "ai-spike": {
+   "runs": 8,
+   "misses": 116,
+   "skipped": 0,
+   "lost": 116,
+   "worst_ms": 28.86,
+   "median_worst_ms": 23.66,
+   "wdt_resets": 0
+  },
+  "nav-search": {
+   "runs": 9,
+   "misses": 45,
+   "skipped": 0,
+   "lost": 45,
+   "worst_ms": 38.84,
+   "median_worst_ms": 22.57,
+   "wdt_resets": 0
+  },
+  "drift": {
+   "runs": 4,
+   "misses": 53,
+   "skipped": 0,
+   "lost": 53,
+   "worst_ms": 16.79,
+   "median_worst_ms": 10.725000000000001,
+   "wdt_resets": 0
+  },
+  "all": {
+   "runs": 30,
+   "misses": 531,
+   "skipped": 398,
+   "lost": 929,
+   "worst_ms": 59.51,
+   "median_worst_ms": 21.45,
+   "wdt_resets": 5
+  }
+ },
+ "contain": {
+  "inversion": {
+   "runs": 5,
+   "misses": 18,
+   "skipped": 6,
+   "lost": 24,
+   "worst_ms": 357.72,
+   "median_worst_ms": 165.42,
+   "wdt_resets": 0
+  },
+  "slow-server": {
+   "runs": 4,
+   "misses": 16,
+   "skipped": 0,
+   "lost": 16,
+   "worst_ms": 156.19,
+   "median_worst_ms": 142.005,
+   "wdt_resets": 0
+  },
+  "ai-spike": {
+   "runs": 8,
+   "misses": 4,
+   "skipped": 0,
+   "lost": 4,
+   "worst_ms": 18.11,
+   "median_worst_ms": 8.725,
+   "wdt_resets": 0
+  },
+  "nav-search": {
+   "runs": 9,
+   "misses": 3,
+   "skipped": 0,
+   "lost": 3,
+   "worst_ms": 34.27,
+   "median_worst_ms": 5.26,
+   "wdt_resets": 0
+  },
+  "drift": {
+   "runs": 4,
+   "misses": 61,
+   "skipped": 0,
+   "lost": 61,
+   "worst_ms": 26.36,
+   "median_worst_ms": 9.379999999999999,
+   "wdt_resets": 0
+  },
+  "all": {
+   "runs": 30,
+   "misses": 102,
+   "skipped": 6,
+   "lost": 108,
+   "worst_ms": 357.72,
+   "median_worst_ms": 12.82,
+   "wdt_resets": 0
+  }
+ }
+}

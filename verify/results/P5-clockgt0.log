@@ -1,0 +1,1239 @@
+CBMC version 5.12 (cbmc-5.12) 64-bit x86_64 linux
+Parsing p5_escalate.c
+Converting
+Type-checking p5_escalate
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 8 object bits, 56 offset bits (default)
+Starting Bounded Model Checking
+Unwinding loop m_init_world.0 iteration 1 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 2 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 3 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 4 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 5 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 6 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 7 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 8 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 9 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 10 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 11 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 12 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 13 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 14 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 15 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.0 iteration 16 file model.c line 231 function m_init_world thread 0
+Unwinding loop m_init_world.1 iteration 1 file model.c line 240 function m_init_world thread 0
+Unwinding loop m_init_world.1 iteration 2 file model.c line 240 function m_init_world thread 0
+Unwinding loop m_init_world.2 iteration 1 file model.c line 239 function m_init_world thread 0
+Unwinding loop m_init_world.1 iteration 1 file model.c line 240 function m_init_world thread 0
+Unwinding loop m_init_world.1 iteration 2 file model.c line 240 function m_init_world thread 0
+Unwinding loop m_init_world.2 iteration 2 file model.c line 239 function m_init_world thread 0
+Unwinding loop m_init_world.1 iteration 1 file model.c line 240 function m_init_world thread 0
+Unwinding loop m_init_world.1 iteration 2 file model.c line 240 function m_init_world thread 0
+Unwinding loop m_init_world.2 iteration 3 file model.c line 239 function m_init_world thread 0
+Unwinding loop main.0 iteration 1 file p5_escalate.c line 22 function main thread 0
+Unwinding loop main.0 iteration 2 file p5_escalate.c line 22 function main thread 0
+Unwinding loop main.0 iteration 3 file p5_escalate.c line 22 function main thread 0
+Unwinding loop main.0 iteration 4 file p5_escalate.c line 22 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 1 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 2 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 3 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 4 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 5 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 6 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 7 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 8 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 9 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 10 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 11 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 12 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 13 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 14 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 15 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.2 iteration 16 file p5_escalate.c line 33 function main thread 0
+Unwinding loop main.1 iteration 1 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 2 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 3 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 4 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 5 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 6 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 7 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 8 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 9 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 10 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 11 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 12 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 13 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 14 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 15 file p5_escalate.c line 34 function main thread 0
+Unwinding loop main.1 iteration 16 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.1 iteration 17 file p5_escalate.c line 34 function main thread 0
+Not unwinding loop main.2 iteration 17 file p5_escalate.c line 33 function main thread 0
+size of program expression: 27414 steps
+simple slicing removed 22 assignments
+Generated 2678 VCC(s), 1333 remaining after simplification
+Passing problem to propositional reduction
+converting SSA
+Running propositional reduction
+Post-processing
+Solving with MiniSAT 2.2.1 with simplifier
+1172926 variables, 444543 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime decision procedure: 2.49351s
+
+** Results:
+../daemon/actuate.c function actuate
+[actuate.pointer_dereference.1] line 166 dereference failure: pointer NULL in v->cause: SUCCESS
+[actuate.pointer_dereference.2] line 166 dereference failure: pointer invalid in v->cause: SUCCESS
+[actuate.pointer_dereference.3] line 166 dereference failure: deallocated dynamic object in v->cause: SUCCESS
+[actuate.pointer_dereference.4] line 166 dereference failure: dead object in v->cause: SUCCESS
+[actuate.pointer_dereference.5] line 166 dereference failure: pointer outside dynamic object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.6] line 166 dereference failure: pointer outside object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.7] line 166 dereference failure: invalid integer address in v->cause: SUCCESS
+[actuate.pointer_dereference.8] line 166 dereference failure: pointer outside dynamic object bounds in v->rm_fix: SUCCESS
+[actuate.pointer_dereference.9] line 166 dereference failure: pointer outside object bounds in v->rm_fix: SUCCESS
+[actuate.pointer_dereference.10] line 166 dereference failure: invalid integer address in v->rm_fix: SUCCESS
+[actuate.pointer_dereference.11] line 167 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.12] line 167 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.13] line 167 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.14] line 167 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.15] line 167 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.16] line 167 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.17] line 167 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.18] line 167 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.19] line 167 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.20] line 167 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.21] line 167 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.22] line 167 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.23] line 167 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.24] line 167 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.25] line 168 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.26] line 168 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.27] line 168 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.28] line 168 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.29] line 168 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.30] line 168 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.31] line 168 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.32] line 176 dereference failure: pointer NULL in v->cause: SUCCESS
+[actuate.pointer_dereference.33] line 176 dereference failure: pointer invalid in v->cause: SUCCESS
+[actuate.pointer_dereference.34] line 176 dereference failure: deallocated dynamic object in v->cause: SUCCESS
+[actuate.pointer_dereference.35] line 176 dereference failure: dead object in v->cause: SUCCESS
+[actuate.pointer_dereference.36] line 176 dereference failure: pointer outside dynamic object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.37] line 176 dereference failure: pointer outside object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.38] line 176 dereference failure: invalid integer address in v->cause: SUCCESS
+[actuate.pointer_dereference.39] line 178 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.40] line 178 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.41] line 178 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.42] line 178 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.43] line 178 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.44] line 178 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.45] line 178 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.46] line 178 dereference failure: pointer outside dynamic object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.47] line 178 dereference failure: pointer outside object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.48] line 178 dereference failure: invalid integer address in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.49] line 183 dereference failure: pointer NULL in a->pid: SUCCESS
+[actuate.pointer_dereference.50] line 183 dereference failure: pointer invalid in a->pid: SUCCESS
+[actuate.pointer_dereference.51] line 183 dereference failure: deallocated dynamic object in a->pid: SUCCESS
+[actuate.pointer_dereference.52] line 183 dereference failure: dead object in a->pid: SUCCESS
+[actuate.pointer_dereference.53] line 183 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.54] line 183 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.55] line 183 dereference failure: invalid integer address in a->pid: SUCCESS
+[actuate.pointer_dereference.56] line 183 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.57] line 183 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.58] line 183 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.59] line 183 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.60] line 183 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.61] line 183 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.62] line 183 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.63] line 183 dereference failure: pointer NULL in a->tid: SUCCESS
+[actuate.pointer_dereference.64] line 183 dereference failure: pointer invalid in a->tid: SUCCESS
+[actuate.pointer_dereference.65] line 183 dereference failure: deallocated dynamic object in a->tid: SUCCESS
+[actuate.pointer_dereference.66] line 183 dereference failure: dead object in a->tid: SUCCESS
+[actuate.pointer_dereference.67] line 183 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.68] line 183 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.69] line 183 dereference failure: invalid integer address in a->tid: SUCCESS
+[actuate.pointer_dereference.70] line 183 dereference failure: pointer NULL in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.71] line 183 dereference failure: pointer invalid in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.72] line 183 dereference failure: deallocated dynamic object in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.73] line 183 dereference failure: dead object in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.74] line 183 dereference failure: pointer outside dynamic object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.75] line 183 dereference failure: pointer outside object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.76] line 183 dereference failure: invalid integer address in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.77] line 183 dereference failure: pointer NULL in a->kind: SUCCESS
+[actuate.pointer_dereference.78] line 183 dereference failure: pointer invalid in a->kind: SUCCESS
+[actuate.pointer_dereference.79] line 183 dereference failure: deallocated dynamic object in a->kind: SUCCESS
+[actuate.pointer_dereference.80] line 183 dereference failure: dead object in a->kind: SUCCESS
+[actuate.pointer_dereference.81] line 183 dereference failure: pointer outside dynamic object bounds in a->kind: SUCCESS
+[actuate.pointer_dereference.82] line 183 dereference failure: pointer outside object bounds in a->kind: SUCCESS
+[actuate.pointer_dereference.83] line 183 dereference failure: invalid integer address in a->kind: SUCCESS
+[actuate.pointer_dereference.84] line 183 dereference failure: pointer NULL in v->cause: SUCCESS
+[actuate.pointer_dereference.85] line 183 dereference failure: pointer invalid in v->cause: SUCCESS
+[actuate.pointer_dereference.86] line 183 dereference failure: deallocated dynamic object in v->cause: SUCCESS
+[actuate.pointer_dereference.87] line 183 dereference failure: dead object in v->cause: SUCCESS
+[actuate.pointer_dereference.88] line 183 dereference failure: pointer outside dynamic object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.89] line 183 dereference failure: pointer outside object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.90] line 183 dereference failure: invalid integer address in v->cause: SUCCESS
+[actuate.pointer_dereference.91] line 189 dereference failure: pointer NULL in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.92] line 189 dereference failure: pointer invalid in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.93] line 189 dereference failure: deallocated dynamic object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.94] line 189 dereference failure: dead object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.95] line 189 dereference failure: pointer outside dynamic object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.96] line 189 dereference failure: pointer outside object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.97] line 189 dereference failure: invalid integer address in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.98] line 189 dereference failure: pointer NULL in a->orig: SUCCESS
+[actuate.pointer_dereference.99] line 189 dereference failure: pointer invalid in a->orig: SUCCESS
+[actuate.pointer_dereference.100] line 189 dereference failure: deallocated dynamic object in a->orig: SUCCESS
+[actuate.pointer_dereference.101] line 189 dereference failure: dead object in a->orig: SUCCESS
+[actuate.pointer_dereference.102] line 189 dereference failure: pointer outside dynamic object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.103] line 189 dereference failure: pointer outside object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.104] line 189 dereference failure: invalid integer address in a->orig: SUCCESS
+[actuate.pointer_dereference.105] line 192 dereference failure: pointer NULL in a->orig: SUCCESS
+[actuate.pointer_dereference.106] line 192 dereference failure: pointer invalid in a->orig: SUCCESS
+[actuate.pointer_dereference.107] line 192 dereference failure: deallocated dynamic object in a->orig: SUCCESS
+[actuate.pointer_dereference.108] line 192 dereference failure: dead object in a->orig: SUCCESS
+[actuate.pointer_dereference.109] line 192 dereference failure: pointer outside dynamic object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.110] line 192 dereference failure: pointer outside object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.111] line 192 dereference failure: invalid integer address in a->orig: SUCCESS
+[actuate.pointer_dereference.112] line 192 dereference failure: pointer NULL in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.113] line 192 dereference failure: pointer invalid in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.114] line 192 dereference failure: deallocated dynamic object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.115] line 192 dereference failure: dead object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.116] line 192 dereference failure: pointer outside dynamic object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.117] line 192 dereference failure: pointer outside object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.118] line 192 dereference failure: invalid integer address in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.119] line 196 dereference failure: pointer NULL in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.120] line 196 dereference failure: pointer invalid in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.121] line 196 dereference failure: deallocated dynamic object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.122] line 196 dereference failure: dead object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.123] line 196 dereference failure: pointer outside dynamic object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.124] line 196 dereference failure: pointer outside object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.125] line 196 dereference failure: invalid integer address in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.126] line 197 dereference failure: pointer NULL in a->pid: SUCCESS
+[actuate.pointer_dereference.127] line 197 dereference failure: pointer invalid in a->pid: SUCCESS
+[actuate.pointer_dereference.128] line 197 dereference failure: deallocated dynamic object in a->pid: SUCCESS
+[actuate.pointer_dereference.129] line 197 dereference failure: dead object in a->pid: SUCCESS
+[actuate.pointer_dereference.130] line 197 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.131] line 197 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.132] line 197 dereference failure: invalid integer address in a->pid: SUCCESS
+[actuate.pointer_dereference.133] line 197 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.134] line 197 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.135] line 197 dereference failure: invalid integer address in a->tid: SUCCESS
+[actuate.pointer_dereference.136] line 197 dereference failure: pointer outside dynamic object bounds in a->orig_policy: SUCCESS
+[actuate.pointer_dereference.137] line 197 dereference failure: pointer outside object bounds in a->orig_policy: SUCCESS
+[actuate.pointer_dereference.138] line 197 dereference failure: invalid integer address in a->orig_policy: SUCCESS
+[actuate.pointer_dereference.139] line 198 dereference failure: pointer NULL in a->used: SUCCESS
+[actuate.pointer_dereference.140] line 198 dereference failure: pointer invalid in a->used: SUCCESS
+[actuate.pointer_dereference.141] line 198 dereference failure: deallocated dynamic object in a->used: SUCCESS
+[actuate.pointer_dereference.142] line 198 dereference failure: dead object in a->used: SUCCESS
+[actuate.pointer_dereference.143] line 198 dereference failure: pointer outside dynamic object bounds in a->used: SUCCESS
+[actuate.pointer_dereference.144] line 198 dereference failure: pointer outside object bounds in a->used: SUCCESS
+[actuate.pointer_dereference.145] line 198 dereference failure: invalid integer address in a->used: SUCCESS
+[actuate.pointer_dereference.146] line 198 dereference failure: pointer NULL in a->until_ns: SUCCESS
+[actuate.pointer_dereference.147] line 198 dereference failure: pointer invalid in a->until_ns: SUCCESS
+[actuate.pointer_dereference.148] line 198 dereference failure: deallocated dynamic object in a->until_ns: SUCCESS
+[actuate.pointer_dereference.149] line 198 dereference failure: dead object in a->until_ns: SUCCESS
+[actuate.pointer_dereference.150] line 198 dereference failure: pointer outside dynamic object bounds in a->until_ns: SUCCESS
+[actuate.pointer_dereference.151] line 198 dereference failure: pointer outside object bounds in a->until_ns: SUCCESS
+[actuate.pointer_dereference.152] line 198 dereference failure: invalid integer address in a->until_ns: SUCCESS
+[actuate.pointer_dereference.153] line 201 dereference failure: pointer NULL in a->orig: SUCCESS
+[actuate.pointer_dereference.154] line 201 dereference failure: pointer invalid in a->orig: SUCCESS
+[actuate.pointer_dereference.155] line 201 dereference failure: deallocated dynamic object in a->orig: SUCCESS
+[actuate.pointer_dereference.156] line 201 dereference failure: dead object in a->orig: SUCCESS
+[actuate.pointer_dereference.157] line 201 dereference failure: pointer outside dynamic object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.158] line 201 dereference failure: pointer outside object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.159] line 201 dereference failure: invalid integer address in a->orig: SUCCESS
+[actuate.pointer_dereference.160] line 201 dereference failure: pointer NULL in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.161] line 201 dereference failure: pointer invalid in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.162] line 201 dereference failure: deallocated dynamic object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.163] line 201 dereference failure: dead object in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.164] line 201 dereference failure: pointer outside dynamic object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.165] line 201 dereference failure: pointer outside object bounds in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.166] line 201 dereference failure: invalid integer address in v->rm_prio: SUCCESS
+[actuate.pointer_dereference.167] line 208 dereference failure: pointer NULL in a->orig: SUCCESS
+[actuate.pointer_dereference.168] line 208 dereference failure: pointer invalid in a->orig: SUCCESS
+[actuate.pointer_dereference.169] line 208 dereference failure: deallocated dynamic object in a->orig: SUCCESS
+[actuate.pointer_dereference.170] line 208 dereference failure: dead object in a->orig: SUCCESS
+[actuate.pointer_dereference.171] line 208 dereference failure: pointer outside dynamic object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.172] line 208 dereference failure: pointer outside object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.173] line 208 dereference failure: invalid integer address in a->orig: SUCCESS
+[actuate.pointer_dereference.174] line 213 dereference failure: pointer NULL in a->pid: SUCCESS
+[actuate.pointer_dereference.175] line 213 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.176] line 213 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.177] line 213 dereference failure: invalid integer address in a->pid: SUCCESS
+[actuate.pointer_dereference.178] line 213 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.179] line 213 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.180] line 213 dereference failure: invalid integer address in a->tid: SUCCESS
+[actuate.pointer_dereference.181] line 214 dereference failure: pointer NULL in a->used: SUCCESS
+[actuate.pointer_dereference.182] line 214 dereference failure: pointer invalid in a->used: SUCCESS
+[actuate.pointer_dereference.183] line 214 dereference failure: deallocated dynamic object in a->used: SUCCESS
+[actuate.pointer_dereference.184] line 214 dereference failure: dead object in a->used: SUCCESS
+[actuate.pointer_dereference.185] line 214 dereference failure: pointer outside dynamic object bounds in a->used: SUCCESS
+[actuate.pointer_dereference.186] line 214 dereference failure: pointer outside object bounds in a->used: SUCCESS
+[actuate.pointer_dereference.187] line 214 dereference failure: invalid integer address in a->used: SUCCESS
+[actuate.pointer_dereference.188] line 214 dereference failure: pointer NULL in a->until_ns: SUCCESS
+[actuate.pointer_dereference.189] line 214 dereference failure: pointer invalid in a->until_ns: SUCCESS
+[actuate.pointer_dereference.190] line 214 dereference failure: deallocated dynamic object in a->until_ns: SUCCESS
+[actuate.pointer_dereference.191] line 214 dereference failure: dead object in a->until_ns: SUCCESS
+[actuate.pointer_dereference.192] line 214 dereference failure: pointer outside dynamic object bounds in a->until_ns: SUCCESS
+[actuate.pointer_dereference.193] line 214 dereference failure: pointer outside object bounds in a->until_ns: SUCCESS
+[actuate.pointer_dereference.194] line 214 dereference failure: invalid integer address in a->until_ns: SUCCESS
+[actuate.array_bounds.1] line 226 array 'g'.tasks lower bound in g.tasks[(signed long int)v->task]: SUCCESS
+[actuate.array_bounds.2] line 226 array 'g'.tasks upper bound in g.tasks[(signed long int)v->task]: SUCCESS
+[actuate.pointer_dereference.195] line 226 dereference failure: pointer NULL in v->task: SUCCESS
+[actuate.pointer_dereference.196] line 226 dereference failure: pointer invalid in v->task: SUCCESS
+[actuate.pointer_dereference.197] line 226 dereference failure: deallocated dynamic object in v->task: SUCCESS
+[actuate.pointer_dereference.198] line 226 dereference failure: dead object in v->task: SUCCESS
+[actuate.pointer_dereference.199] line 226 dereference failure: pointer outside dynamic object bounds in v->task: SUCCESS
+[actuate.pointer_dereference.200] line 226 dereference failure: pointer outside object bounds in v->task: SUCCESS
+[actuate.pointer_dereference.201] line 226 dereference failure: invalid integer address in v->task: SUCCESS
+[actuate.pointer_dereference.202] line 227 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.203] line 227 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.204] line 227 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.205] line 227 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.206] line 227 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.207] line 227 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.208] line 227 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.209] line 227 dereference failure: pointer outside dynamic object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.210] line 227 dereference failure: pointer outside object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.211] line 227 dereference failure: invalid integer address in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.212] line 232 dereference failure: pointer NULL in a->pid: SUCCESS
+[actuate.pointer_dereference.213] line 232 dereference failure: pointer invalid in a->pid: SUCCESS
+[actuate.pointer_dereference.214] line 232 dereference failure: deallocated dynamic object in a->pid: SUCCESS
+[actuate.pointer_dereference.215] line 232 dereference failure: dead object in a->pid: SUCCESS
+[actuate.pointer_dereference.216] line 232 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.217] line 232 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.218] line 232 dereference failure: invalid integer address in a->pid: SUCCESS
+[actuate.pointer_dereference.219] line 232 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.220] line 232 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.221] line 232 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.222] line 232 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.223] line 232 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.224] line 232 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.225] line 232 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.226] line 232 dereference failure: pointer NULL in a->tid: SUCCESS
+[actuate.pointer_dereference.227] line 232 dereference failure: pointer invalid in a->tid: SUCCESS
+[actuate.pointer_dereference.228] line 232 dereference failure: deallocated dynamic object in a->tid: SUCCESS
+[actuate.pointer_dereference.229] line 232 dereference failure: dead object in a->tid: SUCCESS
+[actuate.pointer_dereference.230] line 232 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.231] line 232 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.232] line 232 dereference failure: invalid integer address in a->tid: SUCCESS
+[actuate.pointer_dereference.233] line 232 dereference failure: pointer NULL in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.234] line 232 dereference failure: pointer invalid in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.235] line 232 dereference failure: deallocated dynamic object in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.236] line 232 dereference failure: dead object in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.237] line 232 dereference failure: pointer outside dynamic object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.238] line 232 dereference failure: pointer outside object bounds in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.239] line 232 dereference failure: invalid integer address in v->culprit_tid: SUCCESS
+[actuate.pointer_dereference.240] line 232 dereference failure: pointer NULL in a->kind: SUCCESS
+[actuate.pointer_dereference.241] line 232 dereference failure: pointer invalid in a->kind: SUCCESS
+[actuate.pointer_dereference.242] line 232 dereference failure: deallocated dynamic object in a->kind: SUCCESS
+[actuate.pointer_dereference.243] line 232 dereference failure: dead object in a->kind: SUCCESS
+[actuate.pointer_dereference.244] line 232 dereference failure: pointer outside dynamic object bounds in a->kind: SUCCESS
+[actuate.pointer_dereference.245] line 232 dereference failure: pointer outside object bounds in a->kind: SUCCESS
+[actuate.pointer_dereference.246] line 232 dereference failure: invalid integer address in a->kind: SUCCESS
+[actuate.pointer_dereference.247] line 232 dereference failure: pointer NULL in v->cause: SUCCESS
+[actuate.pointer_dereference.248] line 232 dereference failure: pointer invalid in v->cause: SUCCESS
+[actuate.pointer_dereference.249] line 232 dereference failure: deallocated dynamic object in v->cause: SUCCESS
+[actuate.pointer_dereference.250] line 232 dereference failure: dead object in v->cause: SUCCESS
+[actuate.pointer_dereference.251] line 232 dereference failure: pointer outside dynamic object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.252] line 232 dereference failure: pointer outside object bounds in v->cause: SUCCESS
+[actuate.pointer_dereference.253] line 232 dereference failure: invalid integer address in v->cause: SUCCESS
+[actuate.pointer_dereference.254] line 232 dereference failure: pointer NULL in a->lock: SUCCESS
+[actuate.pointer_dereference.255] line 232 dereference failure: pointer invalid in a->lock: SUCCESS
+[actuate.pointer_dereference.256] line 232 dereference failure: deallocated dynamic object in a->lock: SUCCESS
+[actuate.pointer_dereference.257] line 232 dereference failure: dead object in a->lock: SUCCESS
+[actuate.pointer_dereference.258] line 232 dereference failure: pointer outside dynamic object bounds in a->lock: SUCCESS
+[actuate.pointer_dereference.259] line 232 dereference failure: pointer outside object bounds in a->lock: SUCCESS
+[actuate.pointer_dereference.260] line 232 dereference failure: invalid integer address in a->lock: SUCCESS
+[actuate.overflow.1] line 233 arithmetic overflow on signed + in i + 1: SUCCESS
+[actuate.array_bounds.3] line 234 array.locks lower bound in g.shm->locks[(signed long int)i]: SUCCESS
+[actuate.array_bounds.4] line 234 array.locks dynamic object upper bound in g.shm->locks[(signed long int)i]: SUCCESS
+[actuate.array_bounds.5] line 234 array.locks upper bound in g.shm->locks[(signed long int)i]: SUCCESS
+[actuate.pointer_dereference.261] line 234 dereference failure: pointer NULL in g.shm->locks: SUCCESS
+[actuate.pointer_dereference.262] line 234 dereference failure: pointer invalid in g.shm->locks: SUCCESS
+[actuate.pointer_dereference.263] line 234 dereference failure: deallocated dynamic object in g.shm->locks: SUCCESS
+[actuate.pointer_dereference.264] line 234 dereference failure: dead object in g.shm->locks: SUCCESS
+[actuate.pointer_dereference.265] line 234 dereference failure: pointer outside dynamic object bounds in g.shm->locks: SUCCESS
+[actuate.pointer_dereference.266] line 234 dereference failure: pointer outside object bounds in g.shm->locks: SUCCESS
+[actuate.pointer_dereference.267] line 234 dereference failure: invalid integer address in g.shm->locks: SUCCESS
+[actuate.pointer_dereference.268] line 234 dereference failure: pointer NULL in a->lock: SUCCESS
+[actuate.pointer_dereference.269] line 234 dereference failure: pointer invalid in a->lock: SUCCESS
+[actuate.pointer_dereference.270] line 234 dereference failure: deallocated dynamic object in a->lock: SUCCESS
+[actuate.pointer_dereference.271] line 234 dereference failure: dead object in a->lock: SUCCESS
+[actuate.pointer_dereference.272] line 234 dereference failure: pointer outside dynamic object bounds in a->lock: SUCCESS
+[actuate.pointer_dereference.273] line 234 dereference failure: pointer outside object bounds in a->lock: SUCCESS
+[actuate.pointer_dereference.274] line 234 dereference failure: invalid integer address in a->lock: SUCCESS
+[actuate.pointer_dereference.275] line 240 dereference failure: pointer NULL in a->pid: SUCCESS
+[actuate.pointer_dereference.276] line 240 dereference failure: pointer invalid in a->pid: SUCCESS
+[actuate.pointer_dereference.277] line 240 dereference failure: deallocated dynamic object in a->pid: SUCCESS
+[actuate.pointer_dereference.278] line 240 dereference failure: dead object in a->pid: SUCCESS
+[actuate.pointer_dereference.279] line 240 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.280] line 240 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[actuate.pointer_dereference.281] line 240 dereference failure: invalid integer address in a->pid: SUCCESS
+[actuate.pointer_dereference.282] line 240 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.283] line 240 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[actuate.pointer_dereference.284] line 240 dereference failure: invalid integer address in a->tid: SUCCESS
+[actuate.pointer_dereference.285] line 241 dereference failure: pointer NULL in a->used: SUCCESS
+[actuate.pointer_dereference.286] line 241 dereference failure: pointer invalid in a->used: SUCCESS
+[actuate.pointer_dereference.287] line 241 dereference failure: deallocated dynamic object in a->used: SUCCESS
+[actuate.pointer_dereference.288] line 241 dereference failure: dead object in a->used: SUCCESS
+[actuate.pointer_dereference.289] line 241 dereference failure: pointer outside dynamic object bounds in a->used: SUCCESS
+[actuate.pointer_dereference.290] line 241 dereference failure: pointer outside object bounds in a->used: SUCCESS
+[actuate.pointer_dereference.291] line 241 dereference failure: invalid integer address in a->used: SUCCESS
+[actuate.pointer_dereference.292] line 241 dereference failure: pointer NULL in a->until_ns: SUCCESS
+[actuate.pointer_dereference.293] line 241 dereference failure: pointer invalid in a->until_ns: SUCCESS
+[actuate.pointer_dereference.294] line 241 dereference failure: deallocated dynamic object in a->until_ns: SUCCESS
+[actuate.pointer_dereference.295] line 241 dereference failure: dead object in a->until_ns: SUCCESS
+[actuate.pointer_dereference.296] line 241 dereference failure: pointer outside dynamic object bounds in a->until_ns: SUCCESS
+[actuate.pointer_dereference.297] line 241 dereference failure: pointer outside object bounds in a->until_ns: SUCCESS
+[actuate.pointer_dereference.298] line 241 dereference failure: invalid integer address in a->until_ns: SUCCESS
+[actuate.pointer_dereference.299] line 244 dereference failure: pointer NULL in a->orig: SUCCESS
+[actuate.pointer_dereference.300] line 244 dereference failure: pointer invalid in a->orig: SUCCESS
+[actuate.pointer_dereference.301] line 244 dereference failure: deallocated dynamic object in a->orig: SUCCESS
+[actuate.pointer_dereference.302] line 244 dereference failure: dead object in a->orig: SUCCESS
+[actuate.pointer_dereference.303] line 244 dereference failure: pointer outside dynamic object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.304] line 244 dereference failure: pointer outside object bounds in a->orig: SUCCESS
+[actuate.pointer_dereference.305] line 244 dereference failure: invalid integer address in a->orig: SUCCESS
+[actuate.pointer_dereference.306] line 255 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.307] line 255 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.308] line 255 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.309] line 255 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.310] line 255 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.311] line 255 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.312] line 255 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.313] line 258 dereference failure: pointer NULL in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.314] line 258 dereference failure: pointer invalid in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.315] line 258 dereference failure: deallocated dynamic object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.316] line 258 dereference failure: dead object in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.317] line 258 dereference failure: pointer outside dynamic object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.318] line 258 dereference failure: pointer outside object bounds in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.319] line 258 dereference failure: invalid integer address in v->culprit_pid: SUCCESS
+[actuate.pointer_dereference.320] line 275 dereference failure: pointer NULL in v->incident: SUCCESS
+[actuate.pointer_dereference.321] line 275 dereference failure: pointer invalid in v->incident: SUCCESS
+[actuate.pointer_dereference.322] line 275 dereference failure: deallocated dynamic object in v->incident: SUCCESS
+[actuate.pointer_dereference.323] line 275 dereference failure: dead object in v->incident: SUCCESS
+[actuate.pointer_dereference.324] line 275 dereference failure: pointer outside dynamic object bounds in v->incident: SUCCESS
+[actuate.pointer_dereference.325] line 275 dereference failure: pointer outside object bounds in v->incident: SUCCESS
+[actuate.pointer_dereference.326] line 275 dereference failure: invalid integer address in v->incident: SUCCESS
+
+../daemon/actuate.c function check_follow_ups
+[check_follow_ups.overflow.2] line 92 arithmetic overflow on signed + in i + 1: SUCCESS
+[check_follow_ups.pointer_dereference.1] line 94 dereference failure: pointer outside object bounds in f->used: SUCCESS
+[check_follow_ups.pointer_dereference.2] line 94 dereference failure: pointer outside object bounds in f->t0: SUCCESS
+[check_follow_ups.pointer_dereference.3] line 95 dereference failure: pointer outside object bounds in f->used: SUCCESS
+[check_follow_ups.array_bounds.1] line 97 array 'g'.tasks lower bound in g.tasks[(signed long int)f->task]: SUCCESS
+[check_follow_ups.array_bounds.2] line 97 array 'g'.tasks upper bound in g.tasks[(signed long int)f->task]: SUCCESS
+[check_follow_ups.pointer_dereference.4] line 97 dereference failure: pointer outside object bounds in f->task: SUCCESS
+[check_follow_ups.pointer_dereference.5] line 97 dereference failure: pointer outside object bounds in f->misses0: SUCCESS
+[check_follow_ups.overflow.1] line 107 arithmetic overflow on signed + in k + 1: SUCCESS
+[check_follow_ups.array_bounds.3] line 108 array 'g'.stall_end_ns lower bound in g.stall_end_ns[(signed long int)k]: SUCCESS
+[check_follow_ups.array_bounds.4] line 108 array 'g'.stall_end_ns upper bound in g.stall_end_ns[(signed long int)k]: SUCCESS
+[check_follow_ups.array_bounds.5] line 108 array 'g'.stall_len_ns lower bound in g.stall_len_ns[(signed long int)k]: SUCCESS
+[check_follow_ups.pointer_dereference.6] line 108 dereference failure: pointer outside object bounds in f->t0: SUCCESS
+[check_follow_ups.pointer_dereference.7] line 112 dereference failure: pointer outside object bounds in f->incident: SUCCESS
+[check_follow_ups.pointer_dereference.8] line 118 dereference failure: pointer outside object bounds in f->incident: SUCCESS
+[check_follow_ups.pointer_dereference.9] line 119 dereference failure: pointer outside object bounds in f->incident: SUCCESS
+
+../daemon/actuate.c function escalate
+[escalate.overflow.1] line 64 arithmetic overflow on signed + in g.escalations + 1: SUCCESS
+[escalate.array_bounds.1] line 66 array.names dynamic object upper bound in m->names[(signed long int)m->safe_mode]: SUCCESS
+[escalate.array_bounds.2] line 66 array.names upper bound in m->names[(signed long int)m->safe_mode]: SUCCESS
+[escalate.array_bounds.3] line 66 array.names[] lower bound in m->names[(signed long int)m->safe_mode][(signed long int)0]: SUCCESS
+[escalate.pointer_dereference.1] line 66 dereference failure: pointer NULL in m->names: SUCCESS
+[escalate.pointer_dereference.2] line 66 dereference failure: pointer invalid in m->names: SUCCESS
+[escalate.pointer_dereference.3] line 66 dereference failure: deallocated dynamic object in m->names: SUCCESS
+[escalate.pointer_dereference.4] line 66 dereference failure: dead object in m->names: SUCCESS
+[escalate.pointer_dereference.5] line 66 dereference failure: pointer outside dynamic object bounds in m->names: SUCCESS
+[escalate.pointer_dereference.6] line 66 dereference failure: pointer outside object bounds in m->names: SUCCESS
+[escalate.pointer_dereference.7] line 66 dereference failure: invalid integer address in m->names: SUCCESS
+[escalate.pointer_dereference.8] line 66 dereference failure: pointer NULL in m->safe_mode: SUCCESS
+[escalate.pointer_dereference.9] line 66 dereference failure: pointer outside dynamic object bounds in m->safe_mode: SUCCESS
+[escalate.pointer_dereference.10] line 66 dereference failure: pointer outside object bounds in m->safe_mode: SUCCESS
+[escalate.pointer_dereference.11] line 66 dereference failure: invalid integer address in m->safe_mode: SUCCESS
+[escalate.pointer_dereference.12] line 67 dereference failure: pointer NULL in m->mode: SUCCESS
+[escalate.pointer_dereference.13] line 67 dereference failure: pointer invalid in m->mode: SUCCESS
+[escalate.pointer_dereference.14] line 67 dereference failure: deallocated dynamic object in m->mode: SUCCESS
+[escalate.pointer_dereference.15] line 67 dereference failure: dead object in m->mode: SUCCESS
+[escalate.pointer_dereference.16] line 67 dereference failure: pointer outside dynamic object bounds in m->mode: SUCCESS
+[escalate.pointer_dereference.17] line 67 dereference failure: pointer outside object bounds in m->mode: SUCCESS
+[escalate.pointer_dereference.18] line 67 dereference failure: invalid integer address in m->mode: SUCCESS
+[escalate.pointer_dereference.19] line 67 dereference failure: pointer outside dynamic object bounds in m->safe_mode: SUCCESS
+[escalate.pointer_dereference.20] line 67 dereference failure: pointer outside object bounds in m->safe_mode: SUCCESS
+[escalate.pointer_dereference.21] line 67 dereference failure: invalid integer address in m->safe_mode: SUCCESS
+[escalate.pointer_dereference.22] line 69 dereference failure: pointer NULL in *(&m->request_seq): SUCCESS
+[escalate.pointer_dereference.23] line 69 dereference failure: deallocated dynamic object in *(&m->request_seq): SUCCESS
+[escalate.pointer_dereference.24] line 69 dereference failure: dead object in *(&m->request_seq): SUCCESS
+[escalate.pointer_dereference.25] line 69 dereference failure: pointer outside dynamic object bounds in *(&m->request_seq): SUCCESS
+[escalate.pointer_dereference.26] line 69 dereference failure: pointer outside object bounds in *(&m->request_seq): SUCCESS
+[escalate.pointer_dereference.27] line 69 dereference failure: invalid integer address in *(&m->request_seq): SUCCESS
+
+../daemon/actuate.c function follow_up
+[follow_up.overflow.1] line 76 arithmetic overflow on signed + in i + 1: SUCCESS
+[follow_up.array_bounds.1] line 77 array 'follows' lower bound in follows[(signed long int)i]: SUCCESS
+[follow_up.array_bounds.2] line 77 array 'follows' upper bound in follows[(signed long int)i]: SUCCESS
+[follow_up.pointer_dereference.1] line 79 dereference failure: pointer NULL in v->task: SUCCESS
+[follow_up.pointer_dereference.2] line 79 dereference failure: pointer invalid in v->task: SUCCESS
+[follow_up.pointer_dereference.3] line 79 dereference failure: deallocated dynamic object in v->task: SUCCESS
+[follow_up.pointer_dereference.4] line 79 dereference failure: dead object in v->task: SUCCESS
+[follow_up.pointer_dereference.5] line 79 dereference failure: pointer outside dynamic object bounds in v->task: SUCCESS
+[follow_up.pointer_dereference.6] line 79 dereference failure: pointer outside object bounds in v->task: SUCCESS
+[follow_up.pointer_dereference.7] line 79 dereference failure: invalid integer address in v->task: SUCCESS
+[follow_up.pointer_dereference.8] line 80 dereference failure: pointer outside dynamic object bounds in v->incident: SUCCESS
+[follow_up.pointer_dereference.9] line 80 dereference failure: pointer outside object bounds in v->incident: SUCCESS
+[follow_up.pointer_dereference.10] line 80 dereference failure: invalid integer address in v->incident: SUCCESS
+[follow_up.array_bounds.3] line 81 array 'follows' lower bound in follows[(signed long int)i]: SUCCESS
+[follow_up.array_bounds.4] line 81 array 'follows' upper bound in follows[(signed long int)i]: SUCCESS
+[follow_up.array_bounds.5] line 83 array 'follows' lower bound in follows[(signed long int)i]: SUCCESS
+[follow_up.array_bounds.6] line 83 array 'follows' upper bound in follows[(signed long int)i]: SUCCESS
+[follow_up.array_bounds.7] line 83 array 'g'.tasks lower bound in g.tasks[(signed long int)v->task]: SUCCESS
+[follow_up.array_bounds.8] line 83 array 'g'.tasks upper bound in g.tasks[(signed long int)v->task]: SUCCESS
+[follow_up.pointer_dereference.11] line 83 dereference failure: pointer NULL in v->task: SUCCESS
+[follow_up.pointer_dereference.12] line 83 dereference failure: pointer invalid in v->task: SUCCESS
+[follow_up.pointer_dereference.13] line 83 dereference failure: deallocated dynamic object in v->task: SUCCESS
+[follow_up.pointer_dereference.14] line 83 dereference failure: dead object in v->task: SUCCESS
+[follow_up.pointer_dereference.15] line 83 dereference failure: pointer outside dynamic object bounds in v->task: SUCCESS
+[follow_up.pointer_dereference.16] line 83 dereference failure: pointer outside object bounds in v->task: SUCCESS
+[follow_up.pointer_dereference.17] line 83 dereference failure: invalid integer address in v->task: SUCCESS
+
+../daemon/actuate.c function is_critical
+[is_critical.overflow.1] line 125 arithmetic overflow on signed + in i + 1: SUCCESS
+[is_critical.array_bounds.1] line 126 array.tasks lower bound in g.shm->tasks[(signed long int)i]: SUCCESS
+[is_critical.array_bounds.2] line 126 array.tasks dynamic object upper bound in g.shm->tasks[(signed long int)i]: SUCCESS
+[is_critical.array_bounds.3] line 126 array.tasks upper bound in g.shm->tasks[(signed long int)i]: SUCCESS
+[is_critical.pointer_dereference.1] line 126 dereference failure: pointer NULL in g.shm->tasks: SUCCESS
+[is_critical.pointer_dereference.2] line 126 dereference failure: pointer invalid in g.shm->tasks: SUCCESS
+[is_critical.pointer_dereference.3] line 126 dereference failure: deallocated dynamic object in g.shm->tasks: SUCCESS
+[is_critical.pointer_dereference.4] line 126 dereference failure: dead object in g.shm->tasks: SUCCESS
+[is_critical.pointer_dereference.5] line 126 dereference failure: pointer outside dynamic object bounds in g.shm->tasks: SUCCESS
+[is_critical.pointer_dereference.6] line 126 dereference failure: pointer outside object bounds in g.shm->tasks: SUCCESS
+[is_critical.pointer_dereference.7] line 126 dereference failure: invalid integer address in g.shm->tasks: SUCCESS
+
+../daemon/actuate.c function restore
+[restore.pointer_dereference.1] line 153 dereference failure: pointer NULL in a->pid: SUCCESS
+[restore.pointer_dereference.2] line 153 dereference failure: pointer invalid in a->pid: SUCCESS
+[restore.pointer_dereference.3] line 153 dereference failure: deallocated dynamic object in a->pid: SUCCESS
+[restore.pointer_dereference.4] line 153 dereference failure: dead object in a->pid: SUCCESS
+[restore.pointer_dereference.5] line 153 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[restore.pointer_dereference.6] line 153 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[restore.pointer_dereference.7] line 153 dereference failure: invalid integer address in a->pid: SUCCESS
+[restore.pointer_dereference.8] line 153 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[restore.pointer_dereference.9] line 153 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[restore.pointer_dereference.10] line 153 dereference failure: invalid integer address in a->tid: SUCCESS
+[restore.pointer_dereference.11] line 153 dereference failure: pointer outside dynamic object bounds in a->orig_policy: SUCCESS
+[restore.pointer_dereference.12] line 153 dereference failure: pointer outside object bounds in a->orig_policy: SUCCESS
+[restore.pointer_dereference.13] line 153 dereference failure: invalid integer address in a->orig_policy: SUCCESS
+[restore.pointer_dereference.14] line 156 dereference failure: pointer NULL in a->orig: SUCCESS
+[restore.pointer_dereference.15] line 156 dereference failure: pointer invalid in a->orig: SUCCESS
+[restore.pointer_dereference.16] line 156 dereference failure: deallocated dynamic object in a->orig: SUCCESS
+[restore.pointer_dereference.17] line 156 dereference failure: dead object in a->orig: SUCCESS
+[restore.pointer_dereference.18] line 156 dereference failure: pointer outside dynamic object bounds in a->orig: SUCCESS
+[restore.pointer_dereference.19] line 156 dereference failure: pointer outside object bounds in a->orig: SUCCESS
+[restore.pointer_dereference.20] line 156 dereference failure: invalid integer address in a->orig: SUCCESS
+[restore.pointer_dereference.21] line 158 dereference failure: pointer NULL in a->used: SUCCESS
+[restore.pointer_dereference.22] line 158 dereference failure: pointer invalid in a->used: SUCCESS
+[restore.pointer_dereference.23] line 158 dereference failure: deallocated dynamic object in a->used: SUCCESS
+[restore.pointer_dereference.24] line 158 dereference failure: dead object in a->used: SUCCESS
+[restore.pointer_dereference.25] line 158 dereference failure: pointer outside dynamic object bounds in a->used: SUCCESS
+[restore.pointer_dereference.26] line 158 dereference failure: pointer outside object bounds in a->used: SUCCESS
+[restore.pointer_dereference.27] line 158 dereference failure: invalid integer address in a->used: SUCCESS
+
+../daemon/actuate.c function save_sched
+[save_sched.pointer_dereference.1] line 141 dereference failure: pointer NULL in a->pid: SUCCESS
+[save_sched.pointer_dereference.2] line 141 dereference failure: pointer invalid in a->pid: SUCCESS
+[save_sched.pointer_dereference.3] line 141 dereference failure: deallocated dynamic object in a->pid: SUCCESS
+[save_sched.pointer_dereference.4] line 141 dereference failure: dead object in a->pid: SUCCESS
+[save_sched.pointer_dereference.5] line 141 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[save_sched.pointer_dereference.6] line 141 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[save_sched.pointer_dereference.7] line 141 dereference failure: invalid integer address in a->pid: SUCCESS
+[save_sched.pointer_dereference.8] line 141 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[save_sched.pointer_dereference.9] line 141 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[save_sched.pointer_dereference.10] line 141 dereference failure: invalid integer address in a->tid: SUCCESS
+[save_sched.pointer_dereference.11] line 145 dereference failure: pointer NULL in a->pid: SUCCESS
+[save_sched.pointer_dereference.12] line 145 dereference failure: pointer invalid in a->pid: SUCCESS
+[save_sched.pointer_dereference.13] line 145 dereference failure: deallocated dynamic object in a->pid: SUCCESS
+[save_sched.pointer_dereference.14] line 145 dereference failure: dead object in a->pid: SUCCESS
+[save_sched.pointer_dereference.15] line 145 dereference failure: pointer outside dynamic object bounds in a->pid: SUCCESS
+[save_sched.pointer_dereference.16] line 145 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[save_sched.pointer_dereference.17] line 145 dereference failure: invalid integer address in a->pid: SUCCESS
+[save_sched.pointer_dereference.18] line 145 dereference failure: pointer outside dynamic object bounds in a->tid: SUCCESS
+[save_sched.pointer_dereference.19] line 145 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[save_sched.pointer_dereference.20] line 145 dereference failure: invalid integer address in a->tid: SUCCESS
+[save_sched.pointer_dereference.21] line 146 dereference failure: pointer NULL in a->orig: SUCCESS
+[save_sched.pointer_dereference.22] line 146 dereference failure: pointer invalid in a->orig: SUCCESS
+[save_sched.pointer_dereference.23] line 146 dereference failure: deallocated dynamic object in a->orig: SUCCESS
+[save_sched.pointer_dereference.24] line 146 dereference failure: dead object in a->orig: SUCCESS
+[save_sched.pointer_dereference.25] line 146 dereference failure: pointer outside dynamic object bounds in a->orig: SUCCESS
+[save_sched.pointer_dereference.26] line 146 dereference failure: pointer outside object bounds in a->orig: SUCCESS
+[save_sched.pointer_dereference.27] line 146 dereference failure: invalid integer address in a->orig: SUCCESS
+[save_sched.pointer_dereference.28] line 147 dereference failure: pointer NULL in a->orig_policy: SUCCESS
+[save_sched.pointer_dereference.29] line 147 dereference failure: pointer invalid in a->orig_policy: SUCCESS
+[save_sched.pointer_dereference.30] line 147 dereference failure: deallocated dynamic object in a->orig_policy: SUCCESS
+[save_sched.pointer_dereference.31] line 147 dereference failure: dead object in a->orig_policy: SUCCESS
+[save_sched.pointer_dereference.32] line 147 dereference failure: pointer outside dynamic object bounds in a->orig_policy: SUCCESS
+[save_sched.pointer_dereference.33] line 147 dereference failure: pointer outside object bounds in a->orig_policy: SUCCESS
+[save_sched.pointer_dereference.34] line 147 dereference failure: invalid integer address in a->orig_policy: SUCCESS
+
+../daemon/actuate.c function slot_for
+[slot_for.overflow.1] line 132 arithmetic overflow on signed + in i + 1: SUCCESS
+[slot_for.array_bounds.1] line 133 array 'acts' lower bound in acts[(signed long int)i]: SUCCESS
+[slot_for.array_bounds.2] line 133 array 'acts' upper bound in acts[(signed long int)i]: SUCCESS
+[slot_for.array_bounds.3] line 134 array 'acts' lower bound in acts[(signed long int)i]: SUCCESS
+[slot_for.array_bounds.4] line 134 array 'acts' upper bound in acts[(signed long int)i]: SUCCESS
+[slot_for.overflow.2] line 134 arithmetic overflow on signed + in i + 1: SUCCESS
+
+../daemon/actuate.c function undo_all
+[undo_all.array_bounds.1] line 283 array 'acts' lower bound in acts[(signed long int)i]: SUCCESS
+[undo_all.array_bounds.2] line 283 array 'acts' upper bound in acts[(signed long int)i]: SUCCESS
+[undo_all.overflow.1] line 283 arithmetic overflow on signed + in n + 1: SUCCESS
+[undo_all.overflow.2] line 283 arithmetic overflow on signed + in i + 1: SUCCESS
+
+../daemon/actuate.c function undo_main
+[undo_main.overflow.1] line 297 arithmetic overflow on signed + in i + 1: SUCCESS
+[undo_main.pointer_dereference.1] line 299 dereference failure: pointer outside object bounds in a->used: SUCCESS
+[undo_main.pointer_dereference.2] line 300 dereference failure: pointer outside object bounds in a->kind: SUCCESS
+[undo_main.pointer_dereference.3] line 300 dereference failure: pointer outside object bounds in a->lock: SUCCESS
+[undo_main.array_bounds.1] line 301 array.locks lower bound in g.shm->locks[(signed long int)a->lock]: SUCCESS
+[undo_main.array_bounds.2] line 301 array.locks dynamic object upper bound in g.shm->locks[(signed long int)a->lock]: SUCCESS
+[undo_main.array_bounds.3] line 301 array.locks upper bound in g.shm->locks[(signed long int)a->lock]: SUCCESS
+[undo_main.pointer_dereference.4] line 301 dereference failure: pointer NULL in g.shm->locks: SUCCESS
+[undo_main.pointer_dereference.5] line 301 dereference failure: pointer invalid in g.shm->locks: SUCCESS
+[undo_main.pointer_dereference.6] line 301 dereference failure: deallocated dynamic object in g.shm->locks: SUCCESS
+[undo_main.pointer_dereference.7] line 301 dereference failure: dead object in g.shm->locks: SUCCESS
+[undo_main.pointer_dereference.8] line 301 dereference failure: pointer outside dynamic object bounds in g.shm->locks: SUCCESS
+[undo_main.pointer_dereference.9] line 301 dereference failure: pointer outside object bounds in g.shm->locks: SUCCESS
+[undo_main.pointer_dereference.10] line 301 dereference failure: invalid integer address in g.shm->locks: SUCCESS
+[undo_main.pointer_dereference.11] line 301 dereference failure: pointer outside object bounds in a->lock: SUCCESS
+[undo_main.pointer_dereference.12] line 301 dereference failure: pointer outside object bounds in a->pid: SUCCESS
+[undo_main.pointer_dereference.13] line 302 dereference failure: pointer outside object bounds in a->tid: SUCCESS
+[undo_main.pointer_dereference.14] line 303 dereference failure: pointer outside object bounds in a->until_ns: SUCCESS
+
+model.c function SchedGet
+[SchedGet.array_bounds.1] line 118 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.2] line 118 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.3] line 118 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedGet.array_bounds.4] line 118 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedGet.pointer_dereference.1] line 118 dereference failure: pointer NULL in p->sched_priority: SUCCESS
+[SchedGet.pointer_dereference.2] line 118 dereference failure: pointer invalid in p->sched_priority: SUCCESS
+[SchedGet.pointer_dereference.3] line 118 dereference failure: deallocated dynamic object in p->sched_priority: SUCCESS
+[SchedGet.pointer_dereference.4] line 118 dereference failure: dead object in p->sched_priority: SUCCESS
+[SchedGet.pointer_dereference.5] line 118 dereference failure: pointer outside dynamic object bounds in p->sched_priority: SUCCESS
+[SchedGet.pointer_dereference.6] line 118 dereference failure: pointer outside object bounds in p->sched_priority: SUCCESS
+[SchedGet.pointer_dereference.7] line 118 dereference failure: invalid integer address in p->sched_priority: SUCCESS
+[SchedGet.array_bounds.5] line 119 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.6] line 119 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.7] line 119 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedGet.array_bounds.8] line 119 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedGet.pointer_dereference.8] line 119 dereference failure: pointer NULL in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.9] line 119 dereference failure: pointer invalid in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.10] line 119 dereference failure: deallocated dynamic object in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.11] line 119 dereference failure: dead object in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.12] line 119 dereference failure: pointer outside dynamic object bounds in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.13] line 119 dereference failure: pointer outside object bounds in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.14] line 119 dereference failure: invalid integer address in p->sched_ss_init_budget: SUCCESS
+[SchedGet.array_bounds.9] line 120 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.10] line 120 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.11] line 120 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedGet.array_bounds.12] line 120 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedGet.pointer_dereference.15] line 120 dereference failure: pointer NULL in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.16] line 120 dereference failure: pointer invalid in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.17] line 120 dereference failure: deallocated dynamic object in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.18] line 120 dereference failure: dead object in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.19] line 120 dereference failure: pointer outside dynamic object bounds in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.20] line 120 dereference failure: pointer outside object bounds in p->sched_ss_init_budget: SUCCESS
+[SchedGet.pointer_dereference.21] line 120 dereference failure: invalid integer address in p->sched_ss_init_budget: SUCCESS
+[SchedGet.array_bounds.13] line 121 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.14] line 121 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedGet.array_bounds.15] line 121 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedGet.array_bounds.16] line 121 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+
+model.c function SchedSet
+[SchedSet.overflow.1] line 88 arithmetic overflow on signed + in m_nschedset + 1: SUCCESS
+[SchedSet.pointer_dereference.1] line 91 dereference failure: pointer NULL in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.2] line 91 dereference failure: pointer invalid in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.3] line 91 dereference failure: deallocated dynamic object in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.4] line 91 dereference failure: dead object in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.5] line 91 dereference failure: pointer outside dynamic object bounds in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.6] line 91 dereference failure: pointer outside object bounds in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.7] line 91 dereference failure: invalid integer address in p->sched_priority: SUCCESS
+[SchedSet.overflow.2] line 92 arithmetic overflow on signed * in p->sched_ss_init_budget.tv_sec * 1000000000l: SUCCESS
+[SchedSet.overflow.3] line 92 arithmetic overflow on signed + in p->sched_ss_init_budget.tv_sec * 1000000000l + p->sched_ss_init_budget.tv_nsec: SUCCESS
+[SchedSet.pointer_dereference.8] line 92 dereference failure: pointer NULL in p->sched_ss_init_budget: SUCCESS
+[SchedSet.pointer_dereference.9] line 92 dereference failure: pointer outside dynamic object bounds in p->sched_ss_init_budget: SUCCESS
+[SchedSet.pointer_dereference.10] line 92 dereference failure: pointer outside object bounds in p->sched_ss_init_budget: SUCCESS
+[SchedSet.pointer_dereference.11] line 92 dereference failure: invalid integer address in p->sched_ss_init_budget: SUCCESS
+[SchedSet.array_bounds.1] line 97 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedSet.array_bounds.2] line 97 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[SchedSet.array_bounds.3] line 97 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedSet.array_bounds.4] line 97 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[SchedSet.pointer_dereference.12] line 98 dereference failure: pointer NULL in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.13] line 98 dereference failure: pointer invalid in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.14] line 98 dereference failure: deallocated dynamic object in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.15] line 98 dereference failure: dead object in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.16] line 98 dereference failure: pointer outside dynamic object bounds in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.17] line 98 dereference failure: pointer outside object bounds in p->sched_priority: SUCCESS
+[SchedSet.pointer_dereference.18] line 98 dereference failure: invalid integer address in p->sched_priority: SUCCESS
+
+model.c function kill
+[kill.overflow.1] line 105 arithmetic overflow on signed + in m_nkill + 1: SUCCESS
+
+model.c function m_event
+[m_event.array_bounds.1] line 63 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[m_event.array_bounds.2] line 63 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[m_event.array_bounds.3] line 63 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[m_event.array_bounds.4] line 63 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+
+model.c function m_init_world
+[m_init_world.overflow.1] line 231 arithmetic overflow on signed + in i + 1: SUCCESS
+[m_init_world.array_bounds.1] line 232 array.tasks lower bound in m_shmp->tasks[(signed long int)i]: SUCCESS
+[m_init_world.array_bounds.2] line 232 array.tasks dynamic object upper bound in m_shmp->tasks[(signed long int)i]: SUCCESS
+[m_init_world.array_bounds.3] line 232 array.tasks upper bound in m_shmp->tasks[(signed long int)i]: SUCCESS
+[m_init_world.pointer_dereference.1] line 232 dereference failure: pointer NULL in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.2] line 232 dereference failure: pointer invalid in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.3] line 232 dereference failure: deallocated dynamic object in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.4] line 232 dereference failure: dead object in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.5] line 232 dereference failure: pointer outside dynamic object bounds in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.6] line 232 dereference failure: pointer outside object bounds in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.7] line 232 dereference failure: invalid integer address in m_shmp->tasks: SUCCESS
+[m_init_world.array_bounds.4] line 234 array.tasks lower bound in m_shmp->tasks[(signed long int)i]: SUCCESS
+[m_init_world.array_bounds.5] line 234 array.tasks dynamic object upper bound in m_shmp->tasks[(signed long int)i]: SUCCESS
+[m_init_world.array_bounds.6] line 234 array.tasks upper bound in m_shmp->tasks[(signed long int)i]: SUCCESS
+[m_init_world.pointer_dereference.8] line 234 dereference failure: pointer NULL in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.9] line 234 dereference failure: pointer invalid in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.10] line 234 dereference failure: deallocated dynamic object in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.11] line 234 dereference failure: dead object in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.12] line 234 dereference failure: pointer outside dynamic object bounds in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.13] line 234 dereference failure: pointer outside object bounds in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.14] line 234 dereference failure: invalid integer address in m_shmp->tasks: SUCCESS
+[m_init_world.pointer_dereference.15] line 237 dereference failure: pointer NULL in m_shmp->mode: SUCCESS
+[m_init_world.pointer_dereference.16] line 237 dereference failure: pointer invalid in m_shmp->mode: SUCCESS
+[m_init_world.pointer_dereference.17] line 237 dereference failure: deallocated dynamic object in m_shmp->mode: SUCCESS
+[m_init_world.pointer_dereference.18] line 237 dereference failure: dead object in m_shmp->mode: SUCCESS
+[m_init_world.pointer_dereference.19] line 237 dereference failure: pointer outside dynamic object bounds in m_shmp->mode: SUCCESS
+[m_init_world.pointer_dereference.20] line 237 dereference failure: pointer outside object bounds in m_shmp->mode: SUCCESS
+[m_init_world.pointer_dereference.21] line 237 dereference failure: invalid integer address in m_shmp->mode: SUCCESS
+[m_init_world.overflow.3] line 239 arithmetic overflow on signed + in p + 1: SUCCESS
+[m_init_world.overflow.2] line 240 arithmetic overflow on signed + in t + 1: SUCCESS
+[m_init_world.array_bounds.7] line 241 array 'm_sys' lower bound in m_sys[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.8] line 241 array 'm_sys' upper bound in m_sys[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.9] line 241 array 'm_sys'[] lower bound in m_sys[(signed long int)p][(signed long int)t]: SUCCESS
+[m_init_world.array_bounds.10] line 241 array 'm_sys'[] upper bound in m_sys[(signed long int)p][(signed long int)t]: SUCCESS
+[m_init_world.array_bounds.11] line 243 array 'm_sys' lower bound in m_sys[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.12] line 243 array 'm_sys' upper bound in m_sys[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.13] line 243 array 'm_sys'[] lower bound in m_sys[(signed long int)p][(signed long int)t]: SUCCESS
+[m_init_world.array_bounds.14] line 243 array 'm_sys'[] upper bound in m_sys[(signed long int)p][(signed long int)t]: SUCCESS
+[m_init_world.array_bounds.15] line 245 array 'm_sys' lower bound in m_sys[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.16] line 245 array 'm_sys' upper bound in m_sys[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.17] line 245 array 'm_sys'[] lower bound in m_sys[(signed long int)p][(signed long int)t]: SUCCESS
+[m_init_world.array_bounds.18] line 245 array 'm_sys'[] upper bound in m_sys[(signed long int)p][(signed long int)t]: SUCCESS
+[m_init_world.array_bounds.19] line 250 array 'm_init' lower bound in m_init[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.20] line 250 array 'm_init' upper bound in m_init[(signed long int)p]: SUCCESS
+[m_init_world.array_bounds.21] line 250 array 'm_init'[] lower bound in m_init[(signed long int)p][(signed long int)t]: SUCCESS
+[m_init_world.array_bounds.22] line 250 array 'm_init'[] upper bound in m_init[(signed long int)p][(signed long int)t]: SUCCESS
+
+model.c function m_push
+[m_push.assertion.1] line 68 model: event log large enough for the bound: SUCCESS
+[m_push.array_bounds.1] line 69 array 'm_log' lower bound in m_log[(signed long int)tmp_post]: SUCCESS
+[m_push.array_bounds.2] line 69 array 'm_log' upper bound in m_log[(signed long int)tmp_post]: SUCCESS
+[m_push.overflow.1] line 69 arithmetic overflow on signed + in m_nlog + 1: SUCCESS
+[m_push.pointer_dereference.1] line 69 dereference failure: pointer NULL in *e: SUCCESS
+[m_push.pointer_dereference.2] line 69 dereference failure: pointer invalid in *e: SUCCESS
+[m_push.pointer_dereference.3] line 69 dereference failure: deallocated dynamic object in *e: SUCCESS
+[m_push.pointer_dereference.4] line 69 dereference failure: dead object in *e: SUCCESS
+[m_push.pointer_dereference.5] line 69 dereference failure: pointer outside dynamic object bounds in *e: SUCCESS
+[m_push.pointer_dereference.6] line 69 dereference failure: pointer outside object bounds in *e: SUCCESS
+[m_push.pointer_dereference.7] line 69 dereference failure: invalid integer address in *e: SUCCESS
+
+model.c function memset
+[memset.pointer_dereference.1] line 208 dereference failure: pointer NULL in *((action_t *)s): SUCCESS
+[memset.pointer_dereference.2] line 208 dereference failure: pointer invalid in *((action_t *)s): SUCCESS
+[memset.pointer_dereference.3] line 208 dereference failure: deallocated dynamic object in *((action_t *)s): SUCCESS
+[memset.pointer_dereference.4] line 208 dereference failure: dead object in *((action_t *)s): SUCCESS
+[memset.pointer_dereference.5] line 208 dereference failure: pointer outside dynamic object bounds in *((action_t *)s): SUCCESS
+[memset.pointer_dereference.6] line 208 dereference failure: pointer outside object bounds in *((action_t *)s): SUCCESS
+[memset.pointer_dereference.7] line 208 dereference failure: invalid integer address in *((action_t *)s): SUCCESS
+[memset.pointer_dereference.8] line 209 dereference failure: pointer NULL in *((struct sched_param *)s): SUCCESS
+[memset.pointer_dereference.9] line 209 dereference failure: pointer invalid in *((struct sched_param *)s): SUCCESS
+[memset.pointer_dereference.10] line 209 dereference failure: deallocated dynamic object in *((struct sched_param *)s): SUCCESS
+[memset.pointer_dereference.11] line 209 dereference failure: dead object in *((struct sched_param *)s): SUCCESS
+[memset.pointer_dereference.12] line 209 dereference failure: pointer outside dynamic object bounds in *((struct sched_param *)s): SUCCESS
+[memset.pointer_dereference.13] line 209 dereference failure: pointer outside object bounds in *((struct sched_param *)s): SUCCESS
+[memset.pointer_dereference.14] line 209 dereference failure: invalid integer address in *((struct sched_param *)s): SUCCESS
+[memset.pointer_dereference.15] line 211 dereference failure: pointer NULL in p[(signed long int)i]: SUCCESS
+[memset.pointer_dereference.16] line 211 dereference failure: pointer invalid in p[(signed long int)i]: SUCCESS
+[memset.pointer_dereference.17] line 211 dereference failure: deallocated dynamic object in p[(signed long int)i]: SUCCESS
+[memset.pointer_dereference.18] line 211 dereference failure: dead object in p[(signed long int)i]: SUCCESS
+[memset.pointer_dereference.19] line 211 dereference failure: pointer outside dynamic object bounds in p[(signed long int)i]: SUCCESS
+[memset.pointer_dereference.20] line 211 dereference failure: pointer outside object bounds in p[(signed long int)i]: SUCCESS
+[memset.pointer_dereference.21] line 211 dereference failure: invalid integer address in p[(signed long int)i]: SUCCESS
+
+model.c function pthread_mutex_lock
+[pthread_mutex_lock.assertion.1] line 161 model: mutex not already held (no self-deadlock): SUCCESS
+[pthread_mutex_lock.pointer_dereference.1] line 161 dereference failure: pointer NULL in m->locked: SUCCESS
+[pthread_mutex_lock.pointer_dereference.2] line 161 dereference failure: pointer invalid in m->locked: SUCCESS
+[pthread_mutex_lock.pointer_dereference.3] line 161 dereference failure: deallocated dynamic object in m->locked: SUCCESS
+[pthread_mutex_lock.pointer_dereference.4] line 161 dereference failure: dead object in m->locked: SUCCESS
+[pthread_mutex_lock.pointer_dereference.5] line 161 dereference failure: pointer outside dynamic object bounds in m->locked: SUCCESS
+[pthread_mutex_lock.pointer_dereference.6] line 161 dereference failure: pointer outside object bounds in m->locked: SUCCESS
+[pthread_mutex_lock.pointer_dereference.7] line 161 dereference failure: invalid integer address in m->locked: SUCCESS
+
+model.c function pthread_mutex_unlock
+[pthread_mutex_unlock.assertion.1] line 167 model: unlock of a held mutex: SUCCESS
+[pthread_mutex_unlock.pointer_dereference.1] line 167 dereference failure: pointer NULL in m->locked: SUCCESS
+[pthread_mutex_unlock.pointer_dereference.2] line 167 dereference failure: pointer invalid in m->locked: SUCCESS
+[pthread_mutex_unlock.pointer_dereference.3] line 167 dereference failure: deallocated dynamic object in m->locked: SUCCESS
+[pthread_mutex_unlock.pointer_dereference.4] line 167 dereference failure: dead object in m->locked: SUCCESS
+[pthread_mutex_unlock.pointer_dereference.5] line 167 dereference failure: pointer outside dynamic object bounds in m->locked: SUCCESS
+[pthread_mutex_unlock.pointer_dereference.6] line 167 dereference failure: pointer outside object bounds in m->locked: SUCCESS
+[pthread_mutex_unlock.pointer_dereference.7] line 167 dereference failure: invalid integer address in m->locked: SUCCESS
+
+model.c function report_escalation
+[report_escalation.overflow.1] line 154 arithmetic overflow on signed + in m_nreport_escalation + 1: SUCCESS
+
+model.c function snprintf
+[snprintf.pointer_dereference.1] line 182 dereference failure: pointer NULL in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.2] line 182 dereference failure: pointer invalid in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.3] line 182 dereference failure: deallocated dynamic object in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.4] line 182 dereference failure: dead object in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.5] line 182 dereference failure: pointer outside dynamic object bounds in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.6] line 182 dereference failure: pointer outside object bounds in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.7] line 182 dereference failure: invalid integer address in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.8] line 182 dereference failure: pointer NULL in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.9] line 182 dereference failure: pointer invalid in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.10] line 182 dereference failure: deallocated dynamic object in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.11] line 182 dereference failure: dead object in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.12] line 182 dereference failure: pointer outside dynamic object bounds in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.13] line 182 dereference failure: pointer outside object bounds in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.14] line 182 dereference failure: invalid integer address in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.15] line 182 dereference failure: pointer NULL in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.16] line 182 dereference failure: pointer invalid in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.17] line 182 dereference failure: deallocated dynamic object in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.18] line 182 dereference failure: dead object in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.19] line 182 dereference failure: pointer outside dynamic object bounds in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.20] line 182 dereference failure: pointer outside object bounds in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.21] line 182 dereference failure: invalid integer address in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.22] line 182 dereference failure: pointer NULL in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.23] line 182 dereference failure: pointer invalid in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.24] line 182 dereference failure: deallocated dynamic object in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.25] line 182 dereference failure: dead object in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.26] line 182 dereference failure: pointer outside dynamic object bounds in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.27] line 182 dereference failure: pointer outside object bounds in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.28] line 182 dereference failure: invalid integer address in fmt[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.29] line 183 dereference failure: pointer NULL in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.30] line 183 dereference failure: pointer invalid in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.31] line 183 dereference failure: deallocated dynamic object in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.32] line 183 dereference failure: dead object in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.33] line 183 dereference failure: pointer outside dynamic object bounds in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.34] line 183 dereference failure: pointer outside object bounds in buf[(signed long int)i]: SUCCESS
+[snprintf.pointer_dereference.35] line 183 dereference failure: invalid integer address in buf[(signed long int)i]: SUCCESS
+
+model.c function thr_status
+[thr_status.pointer_dereference.1] line 130 dereference failure: pointer NULL in *out: SUCCESS
+[thr_status.pointer_dereference.2] line 130 dereference failure: pointer invalid in *out: SUCCESS
+[thr_status.pointer_dereference.3] line 130 dereference failure: deallocated dynamic object in *out: SUCCESS
+[thr_status.pointer_dereference.4] line 130 dereference failure: dead object in *out: SUCCESS
+[thr_status.pointer_dereference.5] line 130 dereference failure: pointer outside dynamic object bounds in *out: SUCCESS
+[thr_status.pointer_dereference.6] line 130 dereference failure: pointer outside object bounds in *out: SUCCESS
+[thr_status.pointer_dereference.7] line 130 dereference failure: invalid integer address in *out: SUCCESS
+[thr_status.pointer_dereference.8] line 131 dereference failure: pointer NULL in out->pid: SUCCESS
+[thr_status.pointer_dereference.9] line 131 dereference failure: pointer invalid in out->pid: SUCCESS
+[thr_status.pointer_dereference.10] line 131 dereference failure: deallocated dynamic object in out->pid: SUCCESS
+[thr_status.pointer_dereference.11] line 131 dereference failure: dead object in out->pid: SUCCESS
+[thr_status.pointer_dereference.12] line 131 dereference failure: pointer outside dynamic object bounds in out->pid: SUCCESS
+[thr_status.pointer_dereference.13] line 131 dereference failure: pointer outside object bounds in out->pid: SUCCESS
+[thr_status.pointer_dereference.14] line 131 dereference failure: invalid integer address in out->pid: SUCCESS
+[thr_status.pointer_dereference.15] line 131 dereference failure: pointer NULL in out->tid: SUCCESS
+[thr_status.pointer_dereference.16] line 131 dereference failure: pointer invalid in out->tid: SUCCESS
+[thr_status.pointer_dereference.17] line 131 dereference failure: deallocated dynamic object in out->tid: SUCCESS
+[thr_status.pointer_dereference.18] line 131 dereference failure: dead object in out->tid: SUCCESS
+[thr_status.pointer_dereference.19] line 131 dereference failure: pointer outside dynamic object bounds in out->tid: SUCCESS
+[thr_status.pointer_dereference.20] line 131 dereference failure: pointer outside object bounds in out->tid: SUCCESS
+[thr_status.pointer_dereference.21] line 131 dereference failure: invalid integer address in out->tid: SUCCESS
+[thr_status.array_bounds.1] line 133 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[thr_status.array_bounds.2] line 133 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[thr_status.array_bounds.3] line 133 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[thr_status.array_bounds.4] line 133 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[thr_status.pointer_dereference.22] line 133 dereference failure: pointer NULL in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.23] line 133 dereference failure: pointer invalid in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.24] line 133 dereference failure: deallocated dynamic object in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.25] line 133 dereference failure: dead object in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.26] line 133 dereference failure: pointer outside dynamic object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.27] line 133 dereference failure: pointer outside object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.28] line 133 dereference failure: invalid integer address in out->real_prio: SUCCESS
+[thr_status.array_bounds.5] line 134 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[thr_status.array_bounds.6] line 134 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[thr_status.array_bounds.7] line 134 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[thr_status.array_bounds.8] line 134 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[thr_status.pointer_dereference.29] line 134 dereference failure: pointer NULL in out->prio: SUCCESS
+[thr_status.pointer_dereference.30] line 134 dereference failure: pointer invalid in out->prio: SUCCESS
+[thr_status.pointer_dereference.31] line 134 dereference failure: deallocated dynamic object in out->prio: SUCCESS
+[thr_status.pointer_dereference.32] line 134 dereference failure: dead object in out->prio: SUCCESS
+[thr_status.pointer_dereference.33] line 134 dereference failure: pointer outside dynamic object bounds in out->prio: SUCCESS
+[thr_status.pointer_dereference.34] line 134 dereference failure: pointer outside object bounds in out->prio: SUCCESS
+[thr_status.pointer_dereference.35] line 134 dereference failure: invalid integer address in out->prio: SUCCESS
+[thr_status.array_bounds.9] line 135 array 'm_sys' lower bound in m_sys[(signed long int)pid]: SUCCESS
+[thr_status.array_bounds.10] line 135 array 'm_sys' upper bound in m_sys[(signed long int)pid]: SUCCESS
+[thr_status.array_bounds.11] line 135 array 'm_sys'[] lower bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[thr_status.array_bounds.12] line 135 array 'm_sys'[] upper bound in m_sys[(signed long int)pid][(signed long int)tid]: SUCCESS
+[thr_status.pointer_dereference.36] line 135 dereference failure: pointer NULL in out->policy: SUCCESS
+[thr_status.pointer_dereference.37] line 135 dereference failure: pointer invalid in out->policy: SUCCESS
+[thr_status.pointer_dereference.38] line 135 dereference failure: deallocated dynamic object in out->policy: SUCCESS
+[thr_status.pointer_dereference.39] line 135 dereference failure: dead object in out->policy: SUCCESS
+[thr_status.pointer_dereference.40] line 135 dereference failure: pointer outside dynamic object bounds in out->policy: SUCCESS
+[thr_status.pointer_dereference.41] line 135 dereference failure: pointer outside object bounds in out->policy: SUCCESS
+[thr_status.pointer_dereference.42] line 135 dereference failure: invalid integer address in out->policy: SUCCESS
+[thr_status.pointer_dereference.43] line 137 dereference failure: pointer NULL in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.44] line 137 dereference failure: pointer invalid in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.45] line 137 dereference failure: deallocated dynamic object in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.46] line 137 dereference failure: dead object in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.47] line 137 dereference failure: pointer outside dynamic object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.48] line 137 dereference failure: pointer outside object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.49] line 137 dereference failure: invalid integer address in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.50] line 138 dereference failure: pointer NULL in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.51] line 138 dereference failure: pointer invalid in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.52] line 138 dereference failure: deallocated dynamic object in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.53] line 138 dereference failure: dead object in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.54] line 138 dereference failure: pointer outside dynamic object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.55] line 138 dereference failure: pointer outside object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.56] line 138 dereference failure: invalid integer address in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.57] line 139 dereference failure: pointer NULL in out->prio: SUCCESS
+[thr_status.pointer_dereference.58] line 139 dereference failure: pointer invalid in out->prio: SUCCESS
+[thr_status.pointer_dereference.59] line 139 dereference failure: deallocated dynamic object in out->prio: SUCCESS
+[thr_status.pointer_dereference.60] line 139 dereference failure: dead object in out->prio: SUCCESS
+[thr_status.pointer_dereference.61] line 139 dereference failure: pointer outside dynamic object bounds in out->prio: SUCCESS
+[thr_status.pointer_dereference.62] line 139 dereference failure: pointer outside object bounds in out->prio: SUCCESS
+[thr_status.pointer_dereference.63] line 139 dereference failure: invalid integer address in out->prio: SUCCESS
+[thr_status.pointer_dereference.64] line 139 dereference failure: pointer outside dynamic object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.65] line 139 dereference failure: pointer outside object bounds in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.66] line 139 dereference failure: invalid integer address in out->real_prio: SUCCESS
+[thr_status.pointer_dereference.67] line 140 dereference failure: pointer NULL in out->policy: SUCCESS
+[thr_status.pointer_dereference.68] line 140 dereference failure: pointer invalid in out->policy: SUCCESS
+[thr_status.pointer_dereference.69] line 140 dereference failure: deallocated dynamic object in out->policy: SUCCESS
+[thr_status.pointer_dereference.70] line 140 dereference failure: dead object in out->policy: SUCCESS
+[thr_status.pointer_dereference.71] line 140 dereference failure: pointer outside dynamic object bounds in out->policy: SUCCESS
+[thr_status.pointer_dereference.72] line 140 dereference failure: pointer outside object bounds in out->policy: SUCCESS
+[thr_status.pointer_dereference.73] line 140 dereference failure: invalid integer address in out->policy: SUCCESS
+
+p5_escalate.c function main
+[main.overflow.2] line 22 arithmetic overflow on signed + in k + 1: SUCCESS
+[main.pointer_dereference.1] line 24 dereference failure: pointer NULL in m_shmp->mode: SUCCESS
+[main.pointer_dereference.2] line 24 dereference failure: pointer invalid in m_shmp->mode: SUCCESS
+[main.pointer_dereference.3] line 24 dereference failure: deallocated dynamic object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.4] line 24 dereference failure: dead object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.5] line 24 dereference failure: pointer outside dynamic object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.6] line 24 dereference failure: pointer outside object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.7] line 24 dereference failure: invalid integer address in m_shmp->mode: SUCCESS
+[main.pointer_dereference.8] line 25 dereference failure: pointer NULL in m_shmp->mode: SUCCESS
+[main.pointer_dereference.9] line 25 dereference failure: pointer invalid in m_shmp->mode: SUCCESS
+[main.pointer_dereference.10] line 25 dereference failure: deallocated dynamic object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.11] line 25 dereference failure: dead object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.12] line 25 dereference failure: pointer outside dynamic object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.13] line 25 dereference failure: pointer outside object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.14] line 25 dereference failure: invalid integer address in m_shmp->mode: SUCCESS
+[main.array_bounds.1] line 26 array.mode.names dynamic object upper bound in m_shmp->mode.names[(signed long int)m_shmp->mode.safe_mode]: SUCCESS
+[main.array_bounds.2] line 26 array.mode.names upper bound in m_shmp->mode.names[(signed long int)m_shmp->mode.safe_mode]: SUCCESS
+[main.array_bounds.3] line 26 array.mode.names[] lower bound in m_shmp->mode.names[(signed long int)m_shmp->mode.safe_mode][(signed long int)0]: SUCCESS
+[main.pointer_dereference.15] line 27 dereference failure: pointer NULL in m_shmp->mode: SUCCESS
+[main.pointer_dereference.16] line 27 dereference failure: pointer invalid in m_shmp->mode: SUCCESS
+[main.pointer_dereference.17] line 27 dereference failure: deallocated dynamic object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.18] line 27 dereference failure: dead object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.19] line 27 dereference failure: pointer outside dynamic object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.20] line 27 dereference failure: pointer outside object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.21] line 27 dereference failure: invalid integer address in m_shmp->mode: SUCCESS
+[main.pointer_dereference.22] line 29 dereference failure: pointer NULL in m_shmp->mode: SUCCESS
+[main.pointer_dereference.23] line 29 dereference failure: pointer invalid in m_shmp->mode: SUCCESS
+[main.pointer_dereference.24] line 29 dereference failure: deallocated dynamic object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.25] line 29 dereference failure: dead object in m_shmp->mode: SUCCESS
+[main.pointer_dereference.26] line 29 dereference failure: pointer outside dynamic object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.27] line 29 dereference failure: pointer outside object bounds in m_shmp->mode: SUCCESS
+[main.pointer_dereference.28] line 29 dereference failure: invalid integer address in m_shmp->mode: SUCCESS
+[main.assertion.1] line 30 P5: at most one request per escalate() call: SUCCESS
+[main.array_bounds.4] line 31 array 'req_t' lower bound in req_t[(signed long int)tmp_post]: SUCCESS
+[main.array_bounds.5] line 31 array 'req_t' upper bound in req_t[(signed long int)tmp_post]: SUCCESS
+[main.overflow.1] line 31 arithmetic overflow on signed + in nreq + 1: SUCCESS
+[main.overflow.5] line 33 arithmetic overflow on signed + in i + 1: SUCCESS
+[main.unwind.2] line 33 unwinding assertion loop 2: SUCCESS
+[main.overflow.3] line 34 arithmetic overflow on signed + in i + 1: SUCCESS
+[main.overflow.4] line 34 arithmetic overflow on signed + in j + 1: SUCCESS
+[main.unwind.1] line 34 unwinding assertion loop 1: SUCCESS
+[main.array_bounds.6] line 35 array 'req_t' lower bound in req_t[(signed long int)j]: SUCCESS
+[main.array_bounds.7] line 35 array 'req_t' upper bound in req_t[(signed long int)j]: SUCCESS
+[main.array_bounds.8] line 35 array 'req_t' lower bound in req_t[(signed long int)i]: SUCCESS
+[main.array_bounds.9] line 35 array 'req_t' upper bound in req_t[(signed long int)i]: SUCCESS
+[main.assertion.2] line 35 P5: safe-mode requests at least ESCALATE_GAP apart: SUCCESS
+
+** 0 of 833 failed (1 iterations)
+VERIFICATION SUCCESSFUL

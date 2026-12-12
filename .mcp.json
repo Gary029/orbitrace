@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "orbitrace": {
+      "command": "python",
+      "args": ["ground/mcp_server.py", "--url", "http://localhost:8080"]
+    }
+  }
+}

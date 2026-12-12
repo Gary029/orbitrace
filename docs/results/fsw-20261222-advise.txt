@@ -1,0 +1,31 @@
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+fsw_launch: WATCHDOG RESET #1: no kick for 411 ms
+fsw_launch: mode_mgr (pid 33153052) exited, restart #1
+mode_mgr: -> nominal: timeline
+fsw_launch: WATCHDOG RESET #2: no kick for 421 ms
+fsw_launch: mode_mgr (pid 33214492) exited, restart #2
+mode_mgr: -> nominal: timeline
+fsw_launch: WATCHDOG RESET #3: no kick for 411 ms
+fsw_launch: mode_mgr (pid 33263644) exited, restart #3
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+fsw_launch: WATCHDOG RESET #4: no kick for 402 ms
+fsw_launch: mode_mgr (pid 33304604) exited, restart #4
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+fsw_launch: WATCHDOG RESET #5: no kick for 410 ms
+fsw_launch: mode_mgr (pid 33366044) exited, restart #5
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> downlink: timeline
+mode_mgr: -> nominal: timeline
+mode_mgr: -> imaging: timeline
+mode_mgr: -> nominal: timeline

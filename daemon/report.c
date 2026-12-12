@@ -126,7 +126,8 @@ void report_escalation(int incident, const char *why, int requested)
     char rec[360];
     snprintf(rec, sizeof(rec), "{\"kind\":\"escalation\",\"i\":%d,\"t\":%.1f,\"why\":\"%.200s\",\"req\":%d}",
              incident, (now - g.start_ns) / 1e6, w, requested);
-    downlink_queue(0, incident, rec);
+    downlink_queue(0, incident, EVT_ESCALATION, rec);
+    downlink_note_escalation();
     printf("orbitraced: ESCALATION%s: %s\n", requested ? " (safe mode requested)" : " (advise only)", why);
     fflush(stdout);
 }
@@ -146,7 +147,8 @@ void report_verdict(verdict_t *v)
              "\"cause\":\"%s\",\"culprit\":\"%s\",\"act\":\"%s\",\"bb\":\"%s\"}",
              v->incident, (v->detect_ns - g.start_ns) / 1e6, v->mode, v->late_task, v->late_ms,
              cause_names[v->cause], v->culprit, act, v->blackbox);
-    downlink_queue(v->late_ms > v->deadline_ms ? 1 : 2, v->incident, rec);
+    downlink_queue(v->late_ms > v->deadline_ms ? 1 : 2, v->incident, EVT_FINDING + v->cause, rec);
+    downlink_note_finding(v);
 }
 
 /* ---------- schedulability ----------
@@ -247,13 +249,15 @@ void *reporter_main(void *arg)
         for (int i = 0; i < OT_MAX_TASKS && o < (int)sizeof(buf) - 600; i++) {
             task_state_t *t = &g.tasks[i];
             if (!t->active) continue;
-            double p50, p95, max, last;
+            double p50, p95, max, last, pw = -1, pmiss = -1;
             task_stats(t, &p50, &p95, &max, &last);
+            if (!task_pwcet(t, 1e-9, &pw, &pmiss)) { pw = -1; pmiss = -1; }
             o += snprintf(buf + o, sizeof(buf) - o,
-                          "%s{\"name\":\"%s\",\"deadline_ms\":%.1f,\"period_ms\":%.1f,\"critical\":%d,"
+                          "%s{\"name\":\"%s\",\"pwcet_ms\":%.2f,\"p_miss\":%.3g,\"evt_blocks\":%d,"
+                          "\"deadline_ms\":%.1f,\"period_ms\":%.1f,\"critical\":%d,"
                           "\"prio\":%d,\"run_ms\":%.2f,\"p50\":%.2f,\"p95\":%.2f,\"max\":%.2f,"
                           "\"jobs\":%llu,\"misses\":%llu,\"risk\":%d,\"baselined\":%d,\"fresh\":[",
-                          first ? "" : ",", t->name, t->deadline_ns / 1e6, t->period_ns / 1e6, t->critical,
+                          first ? "" : ",", t->name, pw, pmiss, t->evt_nb, t->deadline_ns / 1e6, t->period_ns / 1e6, t->critical,
                           t->prio, task_run_recent(t, 50), p50, p95, max,
                           (unsigned long long)t->jobs, (unsigned long long)t->misses, t->at_risk,
                           t->baselined);

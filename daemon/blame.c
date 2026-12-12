@@ -359,6 +359,7 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
         uint64_t len = stall_in(from, v.verdict_ns, &end);
         if (len) {
             v.cause = CAUSE_PLATFORM_STALL;
+            v.culprit[0] = 0; v.culprit_pid = v.culprit_tid = v.culprit_prio = 0;   /* no thread to blame */
             v.nchain = 0;
             snprintf(v.chain[v.nchain++], OTD_TXT,
                      "orbitraced's 2 ms sampler on CPU 0 was also held off for %.1f ms at the same moment",

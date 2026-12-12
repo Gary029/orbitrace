@@ -1,0 +1,4 @@
+{"type":"escalation","t_ms":66814.1,"t_ns":16108175629610,"incident":0,"why":"watchdog: attitude_ctl has not kicked for 300 ms of 400 ms, reset imminent","requested":0}
+{"type":"escalation","t_ms":87633.9,"t_ns":16128995391539,"incident":0,"why":"watchdog: attitude_ctl has not kicked for 301 ms of 400 ms, reset imminent","requested":0}
+{"type":"escalation","t_ms":156254.0,"t_ns":16197615475212,"incident":0,"why":"watchdog: attitude_ctl has not kicked for 301 ms of 400 ms, reset imminent","requested":0}
+{"type":"escalation","t_ms":235836.2,"t_ns":16277197713871,"incident":0,"why":"watchdog: attitude_ctl has not kicked for 301 ms of 400 ms, reset imminent","requested":0}

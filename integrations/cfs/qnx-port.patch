@@ -1,0 +1,128 @@
+# cFS QNX SDP 8.0 x86_64 build config + Orbitrace hooks.
+# Base: nasa/cFS 91e78332e3ce88cbd08978deced0f5bb3a01a6bf, cfe a80ef819, osal 0649c747, psp a10f8e5
+# Apply from the cFS bundle root with: patch -p1 < qnx-port.patch
+diff --git a/sample_defs/arch_build_custom.cmake b/sample_defs/arch_build_custom.cmake
+index d5b0865..eab1d0b 100644
+--- a/sample_defs/arch_build_custom.cmake
++++ b/sample_defs/arch_build_custom.cmake
+@@ -32,3 +32,13 @@ add_compile_options(
+     -Werror     # Treat warnings as errors (code should be clean)
+ )
+ 
++
++# Orbitrace (QNX only): prep with ORBITRACE_DIR=/path/to/orbitrace in the environment to
++# compile in the Orbitrace hooks (cFE perf markers -> Orbitrace jobs, OSAL mutexes -> locks).
++if (CMAKE_SYSTEM_NAME STREQUAL "QNX")
++    set(ORBITRACE_DIR "$ENV{ORBITRACE_DIR}" CACHE PATH "Orbitrace source tree (empty = no hooks)")
++    if (ORBITRACE_DIR)
++        set(ORBITRACE_ROOT "${ORBITRACE_DIR}")
++        include("${ORBITRACE_DIR}/integrations/cfs/orbitrace_cfs.cmake")
++    endif ()
++endif ()
+diff --git a/target-configs.mk b/target-configs.mk
+index 112c6f1..7913dfb 100644
+--- a/target-configs.mk
++++ b/target-configs.mk
+@@ -118,3 +118,14 @@ PREP_OPTS_osal +=  -S "$(CURDIR)/osal"
+ PREP_OPTS_edslib += -DENABLE_UNIT_TESTS=TRUE
+ PREP_OPTS_edslib += -DCMAKE_PREFIX_PATH=$(HOME)/code/local/lib/cmake
+ PREP_OPTS_edslib +=  -S "$(CURDIR)/tools/eds"
++
++# QNX SDP 8.0, x86_64 target (Orbitrace port). Requires: source qnxsdp-env.sh
++CONFIG_NAMES     += qnx_x86_64
++CFS_CONFIG_NAMES += qnx_x86_64
++O_qnx_x86_64 = build-qnx_x86_64
++ARCH_qnx_x86_64 = x86_64-qnx-gnu
++PREP_OPTS_qnx_x86_64 += -DSIMULATION=$(ARCH)
++PREP_OPTS_qnx_x86_64 += -DCFE_EDS_ENABLED=OFF
++PREP_OPTS_qnx_x86_64 += -DMISSIONCONFIG=sample
++PLATFORM_qnx_x86_64  =  default_cpu1
++BUILDTYPE_qnx_x86_64 =  release
+diff --git a/cfe/modules/es/fsw/src/cfe_es_perf.c b/cfe/modules/es/fsw/src/cfe_es_perf.c
+index 580439e6..51e67495 100644
+--- a/cfe/modules/es/fsw/src/cfe_es_perf.c
++++ b/cfe/modules/es/fsw/src/cfe_es_perf.c
+@@ -29,6 +29,10 @@
+ */
+ #include "cfe_es_module_all.h"
+ 
++#ifdef ORBITRACE
++#include "orbitrace_cfs.h"
++#endif
++
+ #include <string.h>
+ 
+ /*----------------------------------------------------------------
+@@ -676,6 +680,11 @@ void CFE_ES_PerfLogAdd(uint32 Marker, uint32 EntryExit)
+     uint32                 DataEnd;
+     CFE_ES_PerfData_t     *Perf;
+ 
++#ifdef ORBITRACE
++    /* Report configured app markers to Orbitrace, independent of the perf log state */
++    OT_CFS_PerfHook(Marker, EntryExit);
++#endif
++
+     /*
+     ** Set the pointer to the data area
+     */
+diff --git a/osal/src/os/posix/src/os-impl-mutex.c b/osal/src/os/posix/src/os-impl-mutex.c
+index be36bcd2..a51c98d8 100644
+--- a/osal/src/os/posix/src/os-impl-mutex.c
++++ b/osal/src/os/posix/src/os-impl-mutex.c
+@@ -32,6 +32,10 @@
+ #include "os-shared-idmap.h"
+ #include "os-impl-mutex.h"
+ 
++#ifdef ORBITRACE
++#include "orbitrace_cfs.h"
++#endif
++
+ /* Tables where the OS object information is stored */
+ OS_impl_mutex_internal_record_t OS_impl_mutex_table[OS_MAX_MUTEXES];
+ 
+@@ -113,6 +117,10 @@ int32 OS_MutSemCreate_Impl(const OS_object_token_t *token, uint32 options)
+         return OS_SEM_FAILURE;
+     }
+ 
++#ifdef ORBITRACE
++    OT_CFS_MutexCreated(OS_ObjectIndexFromToken(token), OS_OBJECT_TABLE_GET(OS_global_mutex_table, *token)->name_entry);
++#endif
++
+     return OS_SUCCESS;
+ }
+ 
+@@ -129,6 +137,10 @@ int32 OS_MutSemDelete_Impl(const OS_object_token_t *token)
+ 
+     impl = OS_OBJECT_TABLE_GET(OS_impl_mutex_table, *token);
+ 
++#ifdef ORBITRACE
++    OT_CFS_MutexDeleted(OS_ObjectIndexFromToken(token));
++#endif
++
+     status = pthread_mutex_destroy(&(impl->id)); /* 0 = success */
+ 
+     if (status != 0)
+@@ -155,7 +167,11 @@ int32 OS_MutSemGive_Impl(const OS_object_token_t *token)
+     /*
+      ** Unlock the mutex
+      */
++#ifdef ORBITRACE
++    status = OT_CFS_MutexUnlock(OS_ObjectIndexFromToken(token), &(impl->id));
++#else
+     status = pthread_mutex_unlock(&(impl->id));
++#endif
+     if (status != 0)
+     {
+         return OS_SEM_FAILURE;
+@@ -180,7 +196,11 @@ int32 OS_MutSemTake_Impl(const OS_object_token_t *token)
+     /*
+     ** Lock the mutex
+     */
++#ifdef ORBITRACE
++    status = OT_CFS_MutexLock(OS_ObjectIndexFromToken(token), &(impl->id));
++#else
+     status = pthread_mutex_lock(&(impl->id));
++#endif
+     if (status != 0)
+     {
+         return OS_SEM_FAILURE;
