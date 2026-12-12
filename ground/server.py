@@ -46,10 +46,30 @@ VENDOR = {   # fixed table: request path -> (file under static/, content type); 
 DATA = os.path.join(HERE, "data")
 os.makedirs(DATA, exist_ok=True)
 
-state = {"tick": None, "verdicts": [], "reports": {}, "target": None, "history": [], "last_rx": 0}
+state = {"tick": None, "verdicts": [], "reports": {}, "target": None, "history": [], "last_rx": 0,
+         "tc": [], "time_corr": []}
 lock = threading.RLock()   # re-entrant: broadcast() may run while udp_loop holds it
 clients = []          # SSE client queues
-FAULTS = {"ai-spike", "inversion", "slow-server", "drift", "nav-search", "none"}
+FAULTS = {"ai-spike", "inversion", "slow-server", "drift", "nav-search", "seu-hang", "seu-runaway", "none"}
+
+# ---------- telecommands (CCSDS TC, ECSS PUS-C) ----------
+# A fixed table: the dashboard names a command, the ground builds the packet. Commands wait
+# on the ground until the satellite is in a pass (the uplink only exists then), are sent, and
+# are tracked through the ST[1] verification reports that come back down.
+EA_IDS = {"cpu_hog": 0x0101, "priority_inversion": 0x0102, "slow_server": 0x0103, "hung": 0x0107, "runaway": 0x0108}
+TC_TABLE = {
+    "ping": (17, 1, b"", "TC[17,1] are-you-alive"),
+    "contain": (19, 8, b"", "TC[19,8] enable the event-action function (contain)"),
+    "advise": (19, 9, b"", "TC[19,9] disable the event-action function (advise only)"),
+    "ea-report": (19, 6, b"", "TC[19,6] report the event-action status"),
+    "undo": (8, 1, b"\x01", "TC[8,1] perform function 1: undo all actions"),
+    "time-8s": (9, 1, b"\x03", "TC[9,1] time report every 8 s"),
+    "corrupt": (17, 1, b"", "TC[17,1] with one bit flipped in transit"),
+}
+for _c, _id in EA_IDS.items():
+    TC_TABLE[f"enable:{_c}"] = (19, 4, bytes([1, _id >> 8, _id & 0xFF]), f"TC[19,4] enable event-action {_c}")
+    TC_TABLE[f"disable:{_c}"] = (19, 5, bytes([1, _id >> 8, _id & 0xFF]), f"TC[19,5] disable event-action {_c}")
+tc_seq = 0
 
 
 def broadcast(obj):
@@ -163,13 +183,98 @@ def handle(msg, source, ai_enabled, vlog):
                     if not p["crc_ok"]:
                         state["crc_errors"] = state.get("crc_errors", 0) + 1
                         return
-                    rec = p.pop("rec")
+                    rec = p.pop("rec") or {}
+                    tc_downlink(p, rec, msg.get("waited_s", 0))
                     msg = {"type": "downlink", "pass": msg["pass"], "waited_s": msg["waited_s"],
                            "bytes": p["octets"], "incident": rec.get("i", 0),
                            "sev": {(3, 25): -1, (5, 4): 0, (5, 3): 1}.get((p["service"], p["subtype"]), 2),
                            "packet": p, "rec": rec}
                 state["downlinked"] = (state.get("downlinked", []) + [msg])[-200:]
         broadcast(msg)
+
+
+def tc_view():
+    return [{k: c[k] for k in ("seq", "name", "label", "status", "queued", "sent", "done", "code")} for c in state["tc"][-12:]]
+
+
+def tc_downlink(p, rec, waited_s=0):
+    """Match ST[1] reports to the commands sent; keep ST[19] and ST[9] results. Lock held."""
+    svc, sub = p["service"], p["subtype"]
+    if svc == 1:
+        for c in state["tc"]:
+            if c["seq"] == rec.get("req_seq"):
+                c["status"] = {1: "accepted", 2: "rejected", 3: "executing", 7: "completed", 8: "failed"}.get(sub, c["status"])
+                if "code" in rec:
+                    c["code"] = f'{rec["code"]}: {rec["failure"]}'
+                if sub in (2, 7, 8):
+                    c["done"] = time.time()
+        broadcast({"type": "tc", "tc": tc_view()})
+    elif (svc, sub) == (19, 7):
+        state["ea_report"] = {"ea": rec.get("ea", {}), "wall": time.time()}
+    elif (svc, sub) == (17, 2):
+        for c in reversed(state["tc"]):
+            if c["name"] in ("ping",) and c["status"] in ("sent", "accepted"):
+                c["status"] = "alive"
+                break
+    elif (svc, sub) == (9, 2) and "onboard_s" in rec:
+        # Time correlation: on-board time against ground time at generation, i.e. reception
+        # minus the time the report waited in the on-board queue (sent with the packet; the
+        # lab link adds well under a millisecond). The slope of the fit is the clock drift.
+        state["time_corr"] = (state["time_corr"] + [(rec["onboard_s"], time.time() - waited_s)])[-120:]
+
+
+def time_corr_view():
+    pts = state["time_corr"]
+    if len(pts) < 2:
+        return {"n": len(pts)}
+    jit = 0.0
+    xs, ys = [a for a, _ in pts], [b - a for a, b in pts]
+    n, mx, my = len(xs), sum(xs) / len(xs), sum(ys) / len(ys)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else 0
+    jit = max(abs(y - (my + slope * (x - mx))) for x, y in zip(xs, ys))
+    # a drift estimate means something only over a long span; until then report the offset
+    return {"n": n, "offset_s": ys[-1], "span_s": xs[-1] - xs[0], "resid_ms": jit * 1e3,
+            "drift_ppm": slope * 1e6 if n >= 4 and xs[-1] - xs[0] >= 60 else None}
+
+
+def tc_submit(name):
+    global tc_seq
+    if REPLAY:
+        return "replaying a recording: there is no satellite to command"
+    if name not in TC_TABLE:
+        return None
+    svc, sub, data, label = TC_TABLE[name]
+    with lock:
+        tc_seq = (tc_seq + 1) & 0x3FFF
+        pkt = bytearray(ccsds.encode_tc(tc_seq, svc, sub, data, ack=0b1101))
+        if name == "corrupt":
+            pkt[9] ^= 0x04                       # a bit error the CRC must catch
+        state["tc"].append({"seq": tc_seq, "name": name, "label": label, "hex": pkt.hex(),
+                            "status": "waiting for pass", "queued": time.time(), "sent": None,
+                            "done": None, "code": None})
+        state["tc"] = state["tc"][-50:]
+        broadcast({"type": "tc", "tc": tc_view()})
+    return f"queued {label} (sequence {tc_seq})"
+
+
+def uplink_loop():
+    """Send waiting telecommands while the satellite is in a pass."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    while True:
+        time.sleep(0.2)
+        with lock:
+            tick, target = state["tick"], state["target"]
+            if not tick or not target or not tick.get("dl", {}).get("in_pass"):
+                continue
+            changed = False
+            for c in state["tc"]:
+                if c["status"] == "waiting for pass":
+                    s.sendto(("tc " + c["hex"]).encode(), (target, 5556))
+                    c["status"], c["sent"] = "sent", time.time()
+                    changed = True
+            if changed:
+                broadcast({"type": "tc", "tc": tc_view()})
 
 
 def send_cmd(cmd):
@@ -236,6 +341,8 @@ class Handler(BaseHTTPRequestHandler):
                                    "link_errors": {"crc": state.get("crc_errors", 0),
                                                    "malformed": len(state.get("bad_packets", []))},
                                    "downlinked": state.get("downlinked", []),
+                                   "tc": tc_view(), "ea_report": state.get("ea_report"),
+                                   "time_corr": time_corr_view(),
                                    "link_age": time.time() - state["last_rx"] if state["last_rx"] else None})
             return self.send(200, body)
         if self.path == "/events":
@@ -273,6 +380,11 @@ class Handler(BaseHTTPRequestHandler):
             if cmd not in ("advise on", "advise off", "undo"):
                 return self.send(400, '{"error":"unknown command"}')
             return self.send(200, json.dumps({"result": send_cmd(cmd)}))
+        if self.path == "/api/tc":
+            r = tc_submit(body.get("cmd", ""))
+            if r is None:
+                return self.send(400, '{"error":"unknown telecommand"}')
+            return self.send(200, json.dumps({"result": r}))
         if self.path == "/api/inject":
             fault = body.get("fault", "")
             if fault not in FAULTS:
@@ -305,6 +417,7 @@ def main():
             recorder = (gzip.open(a.record, "wt", compresslevel=6), time.time())
             print(f"recording to {a.record}", flush=True)
         threading.Thread(target=udp_loop, args=(a.udp, not a.no_ai), daemon=True).start()
+        threading.Thread(target=uplink_loop, daemon=True).start()
         print(f"Orbitrace ground station: http://localhost:{a.port}  (UDP {a.udp})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", a.port), Handler).serve_forever()
 

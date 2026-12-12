@@ -161,6 +161,11 @@ static void restore(action_t *a)
 void actuate(verdict_t *v)
 {
     if (g.advise_only) { snprintf(v->action, sizeof(v->action), "advise only (mode)"); return; }
+    /* PUS ST[19]: the ground can disable the response to one kind of event by telecommand. */
+    if (v->cause > 0 && v->cause < CAUSE_COUNT && !g_ea_enabled[v->cause]) {
+        snprintf(v->action, sizeof(v->action), "advise only (event-action disabled by ground)");
+        return;
+    }
     /* A rate-monotonic reorder only moves the culprit below the task it starves; it keeps
      * all of its CPU, so it is allowed even when the culprit is itself critical. */
     int reorder = v->cause == CAUSE_CPU_HOG && v->rm_fix;

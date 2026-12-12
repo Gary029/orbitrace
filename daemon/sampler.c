@@ -180,9 +180,10 @@ static void add_job(task_state_t *t, double resp, double run, uint64_t rel_ns, u
         if ((uint64_t)t->base_n >= want) {
             t->baselined = 1;
             t->ever_baselined = 1;
-            const char *mn = g.shm->mode.names[t->mode][0] ? g.shm->mode.names[t->mode] : "default";
-            printf("orbitraced: baseline %s [%s] resp %.2f ms (sd %.2f) run %.2f ms\n", t->name, mn,
-                   t->b_resp_mean, sqrt(t->b_resp_m2 / t->base_n), t->b_run_mean);
+            int mk = t->mode % OT_MAX_MODES;
+            const char *mn = g.shm->mode.names[mk][0] ? g.shm->mode.names[mk] : "default";
+            printf("orbitraced: baseline %s [%s%s] resp %.2f ms (sd %.2f) run %.2f ms\n", t->name, mn,
+                   t->mode >= OT_MAX_MODES ? ", eclipse" : "", t->b_resp_mean, sqrt(t->b_resp_m2 / t->base_n), t->b_run_mean);
             fflush(stdout);
         }
     } else {
@@ -299,6 +300,7 @@ static void sample_once(void)
         }
         int mode = (int)__atomic_load_n(&g.shm->mode.mode, __ATOMIC_ACQUIRE);
         if (mode < 0 || mode >= OT_MAX_MODES) mode = 0;
+        if (__atomic_load_n(&g.shm->mode.power, __ATOMIC_ACQUIRE) == 1) mode += OT_MAX_MODES;
         if (mode != t->mode) switch_mode(t, mode, now);
         uint64_t head = __atomic_load_n(&st->head, __ATOMIC_ACQUIRE);
         if (head - t->last_head > OT_RING) t->last_head = head - OT_RING;
@@ -317,7 +319,7 @@ static void sample_once(void)
          * more is a step, and a step does not keep rising, so it cannot confirm as drift. */
         double fb = 0;
         if (!t->baselined)
-            for (int m = 0; m < OT_MAX_MODES; m++)
+            for (int m = 0; m < 2 * OT_MAX_MODES; m++)
                 if (t->base[m].ok && t->base[m].run_mean > fb) fb = t->base[m].run_mean;
         if ((t->baselined || fb > 0) && settled && t->n >= 10) {
             double b = t->baselined ? t->b_run_mean : fb;

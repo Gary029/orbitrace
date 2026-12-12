@@ -34,8 +34,8 @@ typedef struct {
     /* baseline (Welford) of the CURRENT mode; other modes are parked in base[] */
     int      base_n, baselined;
     double   b_resp_mean, b_resp_m2, b_run_mean, b_run_m2;
-    base_t   base[OT_MAX_MODES];
-    int      mode;                /* the mode the fields above belong to */
+    base_t   base[2 * OT_MAX_MODES];
+    int      mode;                /* baseline key the fields above belong to: mode + 8 x eclipse */
     int      ever_baselined;      /* deadline checks run from the first baseline on */
     uint64_t settle_until_ns;     /* statistical tests pause briefly after a mode change */
     int      prio;                /* current real priority, refreshed by the reporter */
@@ -185,6 +185,13 @@ void  downlink_queue(int sev, int incident, int event_id, const char *json_body)
 void  downlink_step(uint64_t now, dl_state_t *st, void (*send)(const char *));
 void  downlink_note_finding(const verdict_t *v);   /* counted for the next pass summary */
 void  downlink_note_escalation(void);
+void  downlink_queue_tm(int sev, int svc, int sub, const uint8_t *data, int len);
+
+/* telecmd.c: CCSDS/PUS telecommands from the ground (ST[1], ST[8], ST[9], ST[17], ST[19]) */
+extern int g_ea_enabled[CAUSE_COUNT];   /* ST[19] event-action definition per cause */
+extern int g_time_rate_exp, g_tc_count, g_tc_rejected;
+void  telecmd_handle(const char *hex);
+void  telecmd_tick(uint64_t now, int in_pass);
 
 /* blame.c */
 void *blamer_main(void *arg);

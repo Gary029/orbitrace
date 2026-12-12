@@ -31,7 +31,7 @@ static void *preproc(void *arg)
     ot_thread_name("ai_preproc");
     for (;;) {
         /* Safe mode switches the payload off. Imaging pre-processes frames (0.8 ms). */
-        if (c->mode != MODE_SAFE)
+        if (c->mode != MODE_SAFE && !c->eclipse)          /* payload off in safe mode and eclipse */
             ot_spin_cpu_ns(fsw_fault_active(c, FAULT_AI_SPIKE) ? 14000000ull
                            : c->mode == MODE_IMAGING ? 800000ull : 300000ull);
         sleep_ns(20000000L);
@@ -53,7 +53,7 @@ int main(void)
     double mean[FSW_NVALS] = { 0 }, var[FSW_NVALS] = { 0 };
     double v[FSW_NVALS] = { 0 };
     for (;;) {
-        if (c->mode == MODE_SAFE) { sleep_ns(50000000L); continue; }   /* payload off */
+        if (c->mode == MODE_SAFE || c->eclipse) { sleep_ns(50000000L); continue; }   /* payload off */
         /* Snapshot telemetry if the store is free (else reuse the last snapshot),
          * then score it with an exponentially weighted z-score. */
         if (pthread_mutex_trylock(&c->store_lock) == 0) {

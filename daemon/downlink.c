@@ -22,6 +22,7 @@
 
 typedef struct {
     int      used, sev, incident, event_id;
+    int      svc, sub, has_id;        /* PUS service/subtype; event or structure ID first */
     uint64_t t_ns;
     int      len;
     char     rec[DL_REC];
@@ -55,8 +56,7 @@ static uint16_t crc16_ccitt(const uint8_t *p, int n)
 
 static int build_packet(const dl_item_t *it, uint16_t seq, uint16_t msg_count, uint64_t now, uint8_t *out)
 {
-    int svc = 5, sub = it->sev <= 0 ? 4 : it->sev == 1 ? 3 : 2;
-    if (it->sev < 0) { svc = 3; sub = 25; }
+    int svc = it->svc, sub = it->sub;
     uint8_t *p = out + 6;                              /* after the primary header */
     *p++ = 0x20;                                       /* PUS version 2, time reference status 0 */
     *p++ = (uint8_t)svc; *p++ = (uint8_t)sub;
@@ -67,8 +67,10 @@ static int build_packet(const dl_item_t *it, uint16_t seq, uint16_t msg_count, u
     uint16_t frac = (uint16_t)(((t % 1000000000ull) * 65536ull) / 1000000000ull);
     *p++ = secs >> 24; *p++ = secs >> 16; *p++ = secs >> 8; *p++ = secs;
     *p++ = frac >> 8; *p++ = frac & 0xFF;
-    uint16_t id = it->sev < 0 ? 1 : (uint16_t)it->event_id;   /* structure ID or event ID */
-    *p++ = id >> 8; *p++ = id & 0xFF;
+    if (it->has_id) {
+        uint16_t id = it->sev < 0 ? 1 : (uint16_t)it->event_id;   /* structure ID or event ID */
+        *p++ = id >> 8; *p++ = id & 0xFF;
+    }
     memcpy(p, it->rec, it->len); p += it->len;
     int total = (int)(p - out) + 2;                    /* + packet error control */
     uint16_t dlen = (uint16_t)(total - 6 - 1);         /* data field length minus one */
@@ -81,7 +83,7 @@ static int build_packet(const dl_item_t *it, uint16_t seq, uint16_t msg_count, u
     return total;
 }
 static uint16_t pkt_seq;
-static uint16_t msg_count[6][32];                      /* PUS message type counters by service/subtype */
+static uint16_t msg_count[32][32];                      /* PUS message type counters by service/subtype */
 
 static dl_item_t q[DL_QUEUE];
 static pthread_mutex_t dl_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -141,6 +143,7 @@ static void queue_summary(uint64_t now, const char *tasks_json, const char *mode
         it = &q[worst]; dropped++;
     }
     it->used = 1; it->sev = -1; it->incident = 0; it->event_id = 1; it->t_ns = now;
+    it->svc = 3; it->sub = 25; it->has_id = 1;
     it->len = snprintf(it->rec, sizeof(it->rec),
         "{\"kind\":\"summary\",\"since_s\":%.0f,\"findings\":%d,\"causes\":{%s},\"escalations\":%d,"
         "\"worst\":{\"i\":%d,\"task\":\"%s\",\"culprit\":\"%s\",\"cause\":\"%s\",\"late\":%.1f},"
@@ -164,6 +167,18 @@ void downlink_config(int period_s, int pass_s, int rate)
 #define DL_FIRST 45.0
 static int in_pass(uint64_t now, double *pass_left, double *next_in)
 {
+    /* With an orbit published by the flight software, passes are centred on its epoch, one
+     * per orbit; otherwise a fixed schedule from orbitraced's own start. */
+    uint64_t per = __atomic_load_n(&g.shm->mode.orbit_period_ns, __ATOMIC_ACQUIRE);
+    if (per) {
+        double T = per / 1e9, half = g.dl_pass_s / 2.0;
+        double ph = ((double)now - (double)g.shm->mode.orbit_epoch_ns) / 1e9 + half;   /* 0 = pass start */
+        ph -= T * (double)(long long)(ph / T);
+        if (ph < 0) ph += T;
+        if (ph < g.dl_pass_s) { *pass_left = g.dl_pass_s - ph; *next_in = 0; return 1; }
+        *pass_left = 0; *next_in = T - ph;
+        return 0;
+    }
     double t = (now - g.start_ns) / 1e9 - DL_FIRST;
     if (t < 0) { *next_in = -t; *pass_left = 0; return 0; }
     double ph = t - (double)g.dl_period_s * (long)(t / g.dl_period_s);
@@ -190,8 +205,31 @@ void downlink_queue(int sev, int incident, int event_id, const char *json_body)
     }
     dl_item_t *it = &q[slot];
     it->used = 1; it->sev = sev; it->incident = incident; it->event_id = event_id; it->t_ns = ot_now_ns();
+    it->svc = 5; it->sub = sev <= 0 ? 4 : sev == 1 ? 3 : 2; it->has_id = 1;
     it->len = snprintf(it->rec, sizeof(it->rec), "%s", json_body);
     if (it->len >= (int)sizeof(it->rec)) it->len = sizeof(it->rec) - 1;
+    pthread_mutex_unlock(&dl_lock);
+}
+
+/* Any other PUS telemetry (ST[1] verification, ST[17], ST[19], ST[9]): binary application
+ * data as the standard defines it, no event ID. Severity 0: sent first in the next pass. */
+void downlink_queue_tm(int sev, int svc, int sub, const uint8_t *data, int len)
+{
+    if (len < 0 || len > DL_REC) return;
+    pthread_mutex_lock(&dl_lock);
+    int slot = -1;
+    for (int i = 0; i < DL_QUEUE; i++) if (!q[i].used) { slot = i; break; }
+    if (slot < 0) {
+        int worst = 0;
+        for (int i = 1; i < DL_QUEUE; i++) if (q[i].sev > q[worst].sev) worst = i;
+        if (q[worst].sev <= sev) { dropped++; pthread_mutex_unlock(&dl_lock); return; }
+        slot = worst; dropped++;
+    }
+    dl_item_t *it = &q[slot];
+    it->used = 1; it->sev = sev; it->incident = 0; it->event_id = 0; it->t_ns = ot_now_ns();
+    it->svc = svc; it->sub = sub; it->has_id = 0;
+    if (len) memcpy(it->rec, data, len);
+    it->len = len;
     pthread_mutex_unlock(&dl_lock);
 }
 
@@ -233,12 +271,12 @@ void downlink_step(uint64_t now, dl_state_t *st, void (*send)(const char *))
                     best = i;
             if (best < 0 || q[best].len + 24 > budget) break;
             uint8_t pkt[PKT_MAX];
-            int svc = q[best].sev < 0 ? 3 : 5, sub = q[best].sev < 0 ? 25 : q[best].sev <= 0 ? 4 : q[best].sev == 1 ? 3 : 2;
+            int svc = q[best].svc & 31, sub = q[best].sub & 31;
             int plen = build_packet(&q[best], pkt_seq++, msg_count[svc][sub]++, now, pkt);
             /* the packet travels hex-encoded inside the ground link's JSON line */
             char out[2 * PKT_MAX + 200];
             int o = snprintf(out, sizeof(out),
-                             "{\"type\":\"downlink\",\"pass\":%d,\"waited_s\":%.1f,\"bytes\":%d,\"pkt\":\"",
+                             "{\"type\":\"downlink\",\"pass\":%d,\"waited_s\":%.4f,\"bytes\":%d,\"pkt\":\"",
                              passes, (now - q[best].t_ns) / 1e9, plen);
             for (int i = 0; i < plen && o < (int)sizeof(out) - 4; i++) o += snprintf(out + o, sizeof(out) - o, "%02x", pkt[i]);
             snprintf(out + o, sizeof(out) - o, "\"}");

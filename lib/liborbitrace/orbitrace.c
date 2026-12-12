@@ -263,6 +263,22 @@ void ot_mode_set(int mode)
     __atomic_add_fetch(&m->seq, 1, __ATOMIC_RELEASE);
 }
 
+void ot_power_set(int eclipse)
+{
+    if (ot_attach() == -1) return;
+    ot_mode_t *m = &g_shm->mode;
+    if (m->power == (eclipse ? 1 : 0) && m->power_since_ns) return;
+    m->power_since_ns = ot_now_ns();
+    __atomic_store_n(&m->power, eclipse ? 1 : 0, __ATOMIC_RELEASE);
+}
+
+void ot_orbit_define(uint64_t pass_centre_ns, uint64_t period_ns)
+{
+    if (ot_attach() == -1) return;
+    g_shm->mode.orbit_epoch_ns = pass_centre_ns;
+    __atomic_store_n(&g_shm->mode.orbit_period_ns, period_ns, __ATOMIC_RELEASE);
+}
+
 int ot_mode_request(char *why, int len)
 {
     if (ot_attach() == -1) return 0;

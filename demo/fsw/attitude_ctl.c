@@ -92,7 +92,7 @@ int main(void)
         } else {
             drift_since = 0;
         }
-        ot_spin_cpu_ns(work);
+        ot_spin_cpu_ns(fsw_work(c, work));
 
         m.type = BUS_PUT_CMD;
         m.v[0] = -0.8 * r.v[0];

@@ -69,7 +69,7 @@ int main(void)
             seen_seq = seq;
             while (ot_now_ns() < c->fault_until_ns) ot_spin_cpu_ns(1000000ull);
         }
-        ot_spin_cpu_ns(work);
+        ot_spin_cpu_ns(fsw_work(c, work));
         ot_job_end(h);
         uint64_t end = ot_now_ns();
         if (t0 + k * PERIOD_NS <= end) k = (end - t0) / PERIOD_NS + 1;

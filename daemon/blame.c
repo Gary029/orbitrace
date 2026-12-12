@@ -283,7 +283,8 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
     v.deadline_ms = dl_ms;
     {
         uint32_t m = __atomic_load_n(&g.shm->mode.mode, __ATOMIC_ACQUIRE);
-        if (m < OT_MAX_MODES) snprintf(v.mode, sizeof(v.mode), "%s", g.shm->mode.names[m]);
+        if (m < OT_MAX_MODES) snprintf(v.mode, sizeof(v.mode), "%s%s", g.shm->mode.names[m],
+                                       g.shm->mode.power == 1 ? "/ecl" : "");
     }
     snprintf(v.reason, sizeof(v.reason), "%s", reason);
     v.samples = nc;

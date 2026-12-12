@@ -86,13 +86,16 @@ int main(int argc, char **argv)
         int waited = 0;
         while (c->mode == MODE_SAFE && waited < 30000) { sleep_ms(200); waited += 200; }
         int fault = faults[rand() % nfaults];
+        /* The payload is also off in eclipse: payload faults wait for sunlight. */
+        int payload = fault == FAULT_AI_SPIKE || fault == FAULT_INVERSION;
+        while (payload && (c->eclipse || c->mode == MODE_SAFE) && waited < 60000) { sleep_ms(200); waited += 200; }
         uint64_t now = ot_now_ns();
         c->fault = FAULT_NONE;
         c->fault_start_ns = now;
         c->fault_until_ns = now + FAULT_MS * 1000000ull;
         __atomic_add_fetch(&c->fault_seq, 1, __ATOMIC_RELEASE);
         __atomic_store_n(&c->fault, fault, __ATOMIC_RELEASE);
-        int m = c->mode;
+        int m = c->mode, ecl = c->eclipse;
         uint32_t resets0 = c->wdt_resets;
         printf("run %d/%d injected\n", r, runs);  /* the fault name is not shown */
         fflush(stdout);
@@ -100,8 +103,8 @@ int main(int argc, char **argv)
         /* the fault ends by itself at fault_until_ns; the harm is counted until 1 s later */
         harm_t h = watch_window(shm, now, end + 1000000000ull);
         c->fault = FAULT_NONE;
-        fprintf(f, "%d,%s,%llu,%llu,%s,%u,%u,%.2f,%u\n", r, fsw_fault_names[fault], (unsigned long long)now,
-                (unsigned long long)end, m >= 0 && m < MODE_COUNT ? fsw_mode_names[m] : "?",
+        fprintf(f, "%d,%s,%llu,%llu,%s%s,%u,%u,%.2f,%u\n", r, fsw_fault_names[fault], (unsigned long long)now,
+                (unsigned long long)end, m >= 0 && m < MODE_COUNT ? fsw_mode_names[m] : "?", ecl ? "/eclipse" : "",
                 h.jobs, h.misses, h.worst_ms, c->wdt_resets - resets0);
         fflush(f);
     }

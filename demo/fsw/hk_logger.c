@@ -38,7 +38,7 @@ int main(void)
         if (now >= next) {
             ot_job_begin(h, next);
             ot_mutex_lock(lock, &c->store_lock);
-            ot_spin_cpu_ns(2000000ull);
+            ot_spin_cpu_ns(fsw_work(c, 2000000ull));
             ot_mutex_unlock(lock, &c->store_lock);
             ot_job_end(h);
             next += 1000000000ull;

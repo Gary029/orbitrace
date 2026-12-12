@@ -16,6 +16,7 @@ int main(void)
 {
     if (fsw_task_setup("mem_scrub", 5, SCHED_RR) == -1) return 1;
     int h = ot_task_register("mem_scrub", PERIOD_NS, PERIOD_NS, 0);
+    fsw_ctl_t *c = fsw_map(0);
     printf("mem_scrub: running, 1 ms every 20 ms\n");
     struct timespec next;
     clock_gettime(CLOCK_MONOTONIC, &next);
@@ -25,7 +26,7 @@ int main(void)
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
         uint64_t rel = (uint64_t)next.tv_sec * 1000000000ull + (uint64_t)next.tv_nsec;
         ot_job_begin(h, rel);
-        ot_spin_cpu_ns(1000000ull);
+        ot_spin_cpu_ns(fsw_work(c, 1000000ull));
         ot_job_end(h);
     }
 }

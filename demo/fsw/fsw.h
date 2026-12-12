@@ -52,7 +52,21 @@ static const char *const fsw_fault_names[FAULT_COUNT] = {
 enum fsw_mode { MODE_SAFE = 0, MODE_NOMINAL, MODE_IMAGING, MODE_DOWNLINK, MODE_COUNT };
 static const char *const fsw_mode_names[MODE_COUNT] = { "safe", "nominal", "imaging", "downlink" };
 
-#define FSW_WDT_TIMEOUT_NS 400000000ull   /* hardware watchdog: attitude_ctl must kick every 400 ms */
+#define FSW_WDT_TIMEOUT_NS 400000000ull
+
+/* Orbit and eclipse (compressed like the rest of the demo: one 90 s orbit per ground pass).
+ * Phase is counted from the centre of the ground pass over Svalbard, the orbit's northernmost
+ * point. For Landsat 8's sun-synchronous orbit in December (beta angle about 25 degrees, 705 km)
+ * the shadow covers about a third of the orbit and ends shortly before the northernmost point;
+ * scaled to 90 s that is from 32 s to 2 s before the pass centre. An on-board orbit predictor
+ * gives a real satellite the same information. In eclipse the satellite runs on battery: the
+ * payload is switched off and the processor runs 25% slower (power saving). */
+#define FSW_ORBIT_NS      90000000000ull
+#define FSW_FIRST_PASS_NS 57500000000ull       /* first pass centre after mode_mgr starts */
+#define FSW_ECL_START_S   (-32.0)
+#define FSW_ECL_END_S     (-2.0)
+#define FSW_ECL_SLOW_NUM  5                    /* CPU work x 5/4 in eclipse */
+#define FSW_ECL_SLOW_DEN  4   /* hardware watchdog: attitude_ctl must kick every 400 ms */
 
 typedef struct {
     uint32_t          magic;
@@ -71,7 +85,14 @@ typedef struct {
     volatile int32_t  mode;             /* enum fsw_mode, written by mode_mgr */
     volatile uint64_t wdt_kick_ns;      /* attitude_ctl's last watchdog kick */
     volatile uint32_t wdt_resets;
+    volatile int32_t  eclipse;          /* written by mode_mgr: 1 in Earth's shadow */
 } fsw_ctl_t;
+
+/* The same work takes longer on a processor slowed to save power. */
+static inline uint64_t fsw_work(const fsw_ctl_t *c, uint64_t ns)
+{
+    return c && c->eclipse ? ns * FSW_ECL_SLOW_NUM / FSW_ECL_SLOW_DEN : ns;
+}
 
 /* Bus protocol (message types above the QNX I/O range). */
 enum { BUS_GET = _IO_MAX + 1, BUS_PUT_CMD, BUS_PUT_TELEM };

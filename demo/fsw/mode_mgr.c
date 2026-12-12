@@ -7,6 +7,9 @@
  * watchdog is about to expire; like a cFS Health & Safety request, the mode manager is
  * the one that commands it. Safe mode pauses the payload, drops to coarse sun pointing,
  * and holds for 15 s before the timeline resumes (on orbit, the ground would decide).
+ *
+ * It also runs the on-board orbit clock: eclipse entry and exit (power saving, see fsw.h),
+ * published to orbitraced as the power state, and the orbit epoch its ground passes follow.
  */
 #include "fsw.h"
 #include "orbitrace.h"
@@ -36,6 +39,9 @@ int main(void)
     if (!c) { perror("fsw_map"); return 1; }
     for (int m = 0; m < MODE_COUNT; m++) ot_mode_define(m, fsw_mode_names[m], m == MODE_SAFE);
 
+    uint64_t epoch = ot_now_ns() + FSW_FIRST_PASS_NS;
+    ot_orbit_define(epoch, FSW_ORBIT_NS);
+    int ecl = -1;
     int step = 0;
     uint64_t step_end = ot_now_ns() + timeline[0].secs * 1000000000ull, safe_until = 0;
     enter(c, timeline[0].mode, "timeline");
@@ -44,6 +50,20 @@ int main(void)
         struct timespec d = { 0, 20000000L };          /* 50 Hz */
         nanosleep(&d, NULL);
         uint64_t now = ot_now_ns();
+        /* orbit phase in seconds from the pass centre, in [-T/2, T/2) */
+        double T = FSW_ORBIT_NS / 1e9, ph = ((double)now - (double)epoch) / 1e9;
+        ph -= T * (double)(long long)(ph / T);
+        if (ph < -T / 2) ph += T;
+        if (ph >= T / 2) ph -= T;
+        int in_ecl = ph >= FSW_ECL_START_S && ph < FSW_ECL_END_S;
+        if (in_ecl != ecl) {
+            ecl = in_ecl;
+            c->eclipse = in_ecl;
+            ot_power_set(in_ecl);
+            printf("mode_mgr: %s\n", in_ecl ? "eclipse entry: on battery, payload off, CPU at 80%"
+                                            : "eclipse exit: sunlight, full power");
+            fflush(stdout);
+        }
         if (ot_mode_request(why, sizeof(why))) {
             if (c->mode != MODE_SAFE) enter(c, MODE_SAFE, why);
             safe_until = now + SAFE_HOLD_NS;

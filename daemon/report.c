@@ -202,13 +202,14 @@ void *reporter_main(void *arg)
         nanosleep(&d, NULL);
 
         /* commands from the ground */
-        char cmd[128];
-        ssize_t n = recv(sock, cmd, sizeof(cmd) - 1, 0);
-        if (n > 0) {
+        char cmd[640];
+        ssize_t n;
+        while ((n = recv(sock, cmd, sizeof(cmd) - 1, 0)) > 0) {
             cmd[n] = 0;
             if (!strncmp(cmd, "advise on", 9)) g.advise_only = 1;
             else if (!strncmp(cmd, "advise off", 10)) g.advise_only = 0;
             else if (!strncmp(cmd, "undo", 4)) undo_all();
+            else if (!strncmp(cmd, "tc ", 3)) telecmd_handle(cmd + 3);
         }
 
         uint64_t now = ot_now_ns(), cpu = cpu0;
@@ -229,21 +230,33 @@ void *reporter_main(void *arg)
         json_str(note, sizeof(note), sc.note);
         dl_state_t dl;
         downlink_step(now, &dl, send_line);
+        telecmd_tick(now, dl.in_pass);
         int o = snprintf(buf, sizeof(buf), "{\"type\":\"tick\",\"t\":%.3f,\"mode\":\"%s\",\"daemon_cpu\":%.2f,"
                          "\"incidents\":%d,\"escalations\":%d,"
-                         "\"sat\":{\"mode\":\"%s\",\"since_s\":%.1f,\"safe\":%d},"
+                         "\"sat\":{\"mode\":\"%s\",\"since_s\":%.1f,\"safe\":%d,\"eclipse\":%d,\"power_since_s\":%.1f,"
+                         "\"orbit_s\":%.1f,\"orbit_phase_s\":%.2f},"
                          "\"wdt\":{\"timeout_ms\":%.0f,\"worst_ms\":%.1f},"
                          "\"sched\":{\"u\":%.3f,\"bound\":%.3f,\"n\":%d,\"order_ok\":%d,\"note\":\"%s\"},"
                          "\"dl\":{\"in_pass\":%d,\"pass_left_s\":%.1f,\"next_in_s\":%.1f,\"queued\":%d,"
                          "\"queued_bytes\":%d,\"sent\":%d,\"dropped\":%d,\"passes\":%d,\"sent_bytes\":%ld,"
-                         "\"period_s\":%d,\"pass_s\":%d,\"rate\":%d},"
-                         "\"tasks\":[", (now - g.start_ns) / 1e9,
+                         "\"period_s\":%d,\"pass_s\":%d,\"rate\":%d},", (now - g.start_ns) / 1e9,
                          g.advise_only ? "advise" : "active", daemon_pct, g.incidents, g.escalations,
                          md->names[mi], md->since_ns && now > md->since_ns ? (now - md->since_ns) / 1e9 : 0.0,
-                         md->names[mi][0] && mi == md->safe_mode,
+                         md->names[mi][0] && mi == md->safe_mode, md->power == 1,
+                         md->power_since_ns && now > md->power_since_ns ? (now - md->power_since_ns) / 1e9 : 0.0,
+                         md->orbit_period_ns / 1e9,
+                         md->orbit_period_ns ? fmod(((double)now - (double)md->orbit_epoch_ns) / 1e9, md->orbit_period_ns / 1e9) : 0.0,
                          md->wdt_timeout_ns / 1e6, wdt_worst, sc.u, sc.bound, sc.n, sc.order_ok, note,
                          dl.in_pass, dl.pass_left_s, dl.next_in_s, dl.queued, dl.queued_bytes, dl.sent,
                          dl.dropped, dl.passes, dl.sent_bytes, g.dl_period_s, g.dl_pass_s, g.dl_rate);
+        /* PUS ST[19] event-action table and telecommand counters */
+        o += snprintf(buf + o, sizeof(buf) - o, "\"tc\":{\"count\":%d,\"rejected\":%d,\"time_exp\":%d,\"ea\":{",
+                      g_tc_count, g_tc_rejected, g_time_rate_exp);
+        for (int c = 1, k = 0; c < CAUSE_COUNT; c++) {
+            if (c == CAUSE_PLATFORM_STALL || c == CAUSE_SELF_DRIFT || c == CAUSE_LOCK_HOLDER) continue;
+            o += snprintf(buf + o, sizeof(buf) - o, "%s\"%s\":%d", k++ ? "," : "", cause_names[c], g_ea_enabled[c]);
+        }
+        o += snprintf(buf + o, sizeof(buf) - o, "}},\"tasks\":[");
         pthread_mutex_lock(&g.lock);
         int first = 1;
         for (int i = 0; i < OT_MAX_TASKS && o < (int)sizeof(buf) - 600; i++) {

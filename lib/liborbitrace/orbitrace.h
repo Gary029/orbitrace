@@ -78,6 +78,13 @@ typedef struct {
     /* Watchdog: the mission's hardware watchdog timeout, and which task kicks it. */
     volatile uint64_t wdt_timeout_ns;
     volatile int32_t  wdt_task;              /* task handle, -1 if none */
+    /* Power state and orbit, published by the flight software: in eclipse a satellite runs
+     * on battery and saves power (payload off, slower processor), so its timing changes for
+     * a reason that is not a fault. orbitraced keeps one baseline per mode and power state,
+     * and times its ground passes from the orbit (epoch = the centre of a ground pass). */
+    volatile int32_t  power;                 /* 0 sunlight, 1 eclipse (power saving) */
+    volatile uint64_t power_since_ns;
+    volatile uint64_t orbit_epoch_ns, orbit_period_ns;
 } ot_mode_t;
 
 typedef struct {
@@ -109,6 +116,8 @@ int  ot_mutex_unlock(int id, pthread_mutex_t *m);
 /* Mode manager side. */
 void ot_mode_define(int mode, const char *name, int is_safe);   /* once per mode */
 void ot_mode_set(int mode);
+void ot_power_set(int eclipse);                           /* 0 sunlight, 1 eclipse */
+void ot_orbit_define(uint64_t pass_centre_ns, uint64_t period_ns);
 int  ot_mode_request(char *why, int len);   /* 1 if orbitraced asked for safe mode (and acks it) */
 void ot_wdt_define(int task_handle, uint64_t timeout_ns);       /* who kicks the watchdog */
 
