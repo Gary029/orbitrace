@@ -87,8 +87,8 @@ and exports OpenTelemetry.
 ## Accomplishments that we're proud of
 
 - Blind campaigns (the fault, the moment and the gap picked at random, the answer key never seen
-  by Orbitrace): 27 of 30 correct across all seven fault types, all 11 radiation upsets diagnosed
-  and restarted, zero false alarms, zero watchdog resets.
+  by Orbitrace), all seven fault types: 30 of 30 and 27 of 30 on the two latest seeds, every
+  radiation upset diagnosed and restarted, zero false alarms, zero watchdog resets.
 - Containment on vs advise-only on the same blind sequence: lost control cycles from 929 to 108
   (88 % fewer) and watchdog resets from 5 to 0.
 - Monitoring costs about 2 to 3.5 % of one core.

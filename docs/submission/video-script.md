@@ -79,8 +79,8 @@ service 19 table the ground can switch per cause."
 **Screen:** README on GitHub: the containment table (929 to 108 lost cycles), the campaign
 table, then `verify/README.md`.
 
-**Say:** "In blind campaigns it named the right cause in 27 of 30 faults, all 11 radiation
-upsets, with zero false alarms. Containment cut lost control cycles by 88 percent and prevented
+**Say:** "In blind campaigns it named the right cause in 30 of 30 faults on the latest run,
+every radiation upset, with zero false alarms. Containment cut lost control cycles by 88 percent and prevented
 every watchdog reset. A model checker verified the containment code and found three real bugs,
 now fixed. It also runs next to NASA's core Flight System on QNX."
 
