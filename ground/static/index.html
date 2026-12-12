@@ -101,7 +101,7 @@
   .esc .fwho { color: var(--miss); font-size: 19px; }
   .safe-on { color: var(--miss) !important; }
 
-  .controls { display: grid; grid-template-columns: auto auto 1fr; gap: 28px; align-items: start;
+  .controls { display: grid; grid-template-columns: auto minmax(340px, 1.3fr) auto; gap: 28px; align-items: start;
               border-top: 1px solid var(--rule); padding-top: 10px; }
   .controls h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -114,6 +114,18 @@
   .note { font-size: 12.5px; color: var(--ink-3); margin: 6px 0 0; max-width: 46ch; }
   #injectlog { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; min-height: 18px; }
   table.locks { border-collapse: collapse; font-size: 14px; }
+  table.ea { border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+  table.ea td { padding: 3px 14px 3px 0; vertical-align: middle; }
+  table.ea td.free, table.ea .off { color: var(--ink-3); }
+  table.ea .on { color: var(--ink); font-weight: 600; }
+  table.ea button { font-size: 12.5px; padding: 2px 8px; border-width: 1px; }
+  ol.tclog { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; }
+  ol.tclog:empty { display: none; }
+  ol.tclog li { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; padding: 2px 0; border-top: 1px solid var(--rule); }
+  ol.tclog .st { font-weight: 600; }
+  ol.tclog .st.bad { color: var(--miss); }
+  ol.tclog .st.wait { color: var(--ink-3); font-weight: 400; }
+  ol.tclog .lbl { color: var(--ink-2); }
   table.locks td { padding: 2px 16px 2px 0; }
   table.locks td.free { color: var(--ink-3); }
 
@@ -171,6 +183,7 @@
   <div class="name">Orbitrace<span>ground station</span></div>
   <div class="stat link lost" id="linkbox">Link <b id="target">waiting for data</b></div>
   <div class="stat">Mission <b id="satmode">-</b></div>
+  <div class="stat">Power <b id="power">-</b></div>
   <div class="stat">Orbitrace <b id="mode">-</b></div>
   <div class="stat">Watchdog <b id="wdt">-</b></div>
   <div class="stat">Incidents <b id="incidents">0</b></div>
@@ -242,17 +255,24 @@
           <button class="fault" data-f="slow-server" type="button">Slow server</button>
           <button class="fault" data-f="drift" type="button">Drift</button>
           <button class="fault" data-f="nav-search" type="button">Star tracker lost</button>
+          <button class="fault" data-f="seu-hang" type="button">Radiation upset: hang</button>
+          <button class="fault" data-f="seu-runaway" type="button">Radiation upset: runaway</button>
         </div>
         <div id="injectlog"></div>
         <p class="note">Runs <code>fsw_inject</code> on the target over ssh. Orbitrace is not told which fault was injected.</p>
       </div>
-      <div>
-        <h3>Containment</h3>
+      <div class="tcblock">
+        <h3>Telecommands</h3>
         <div class="row">
-          <button id="advise" type="button">Advise only</button>
-          <button id="undo" type="button">Undo all actions</button>
+          <button id="advise" type="button" title="TC[19,9] / TC[19,8]">Advise only</button>
+          <button id="undo" type="button" title="TC[8,1]">Undo all actions</button>
+          <button class="tc" data-tc="ping" type="button" title="TC[17,1]">Are you alive?</button>
+          <button class="tc" data-tc="time-8s" type="button" title="TC[9,1]">Time reports</button>
+          <button class="tc" data-tc="corrupt" type="button" title="TC[17,1] with a bit error">Corrupted command</button>
         </div>
-        <p class="note">Advise only keeps the verdicts and stops all actions on the target.</p>
+        <table class="ea" id="ea"><tr><td class="free">waiting for orbitraced</td></tr></table>
+        <ol class="tclog" id="tclog"></ol>
+        <p class="note">Commands wait on the ground for the next pass, then go up as CCSDS telecommands (ECSS PUS-C). The satellite checks each one and answers with service 1 reports. Each row of the table is a service 19 event-action: the automatic response to one cause.</p>
       </div>
       <div>
         <h3>Shared locks</h3>
@@ -266,6 +286,7 @@
       <h2>Space link</h2>
       <canvas id="pass" aria-label="Ground passes"></canvas>
       <p class="dlline" id="dlline">-</p>
+      <p class="dlline" id="timeline"></p>
       <div class="passsum" id="passsum"></div>
     </section>
     <h2>Findings</h2>
@@ -335,6 +356,11 @@ function addTick(m) {
     $('wdt').className = wdtWorst > m.wdt.timeout_ms * 0.5 ? 'safe-on' : '';
   }
   renderRateGroups(m);
+  renderEA(m);
+  if (m.sat) {
+    const p = $('power');
+    p.textContent = m.sat.eclipse ? `Eclipse, on battery (${Math.round(m.sat.power_since_s)} s)` : 'Sunlight';
+  }
   dlState = m.dl || null;
   const lk = m.locks || [];
   $('locks').innerHTML = lk.length ? lk.map(l => `<tr><td>${esc(l.name)}</td>` +
@@ -795,8 +821,47 @@ document.querySelectorAll('button.fault').forEach(b => b.onclick = async () => {
   $('injectlog').textContent = out.startsWith('inject') ? `Injected ${b.textContent.toLowerCase()} at ${new Date().toLocaleTimeString()}.` : out;
   setTimeout(() => document.querySelectorAll('button.fault').forEach(x => x.disabled = false), 3000);
 });
-$('advise').onclick = () => post('/api/cmd', { cmd: tick && tick.mode === 'advise' ? 'advise off' : 'advise on' });
-$('undo').onclick = () => post('/api/cmd', { cmd: 'undo' });
+// Containment is commanded like everything else on orbit: by telecommand, in a pass.
+$('advise').onclick = () => tcSend(tick && tick.mode === 'advise' ? 'contain' : 'advise');
+$('undo').onclick = () => tcSend('undo');
+document.querySelectorAll('button.tc').forEach(b => b.onclick = () => tcSend(b.dataset.tc));
+let tcList = [], timeCorr = null;
+async function tcSend(name) {
+  const out = await post('/api/tc', { cmd: name });
+  if (!/^queued/.test(out)) $('injectlog').textContent = out;
+}
+const EA_NAME = { cpu_hog: 'CPU hog → sporadic budget or reorder', priority_inversion: 'Priority inversion → boost holder',
+                  slow_server: 'Slow server → restart', hung: 'Hung task → restart', runaway: 'Runaway task → restart' };
+function renderEA(m) {
+  const ea = m.tc && m.tc.ea;
+  if (!ea) return;
+  $('ea').innerHTML = Object.keys(EA_NAME).filter(c => c in ea).map(c =>
+    `<tr><td>${EA_NAME[c]}</td><td class="${ea[c] ? 'on' : 'off'}">${ea[c] ? 'enabled' : 'disabled by ground'}</td>` +
+    `<td><button type="button" data-ea="${ea[c] ? 'disable' : 'enable'}:${c}">${ea[c] ? 'Disable' : 'Enable'}</button></td></tr>`).join('');
+}
+$('ea').onclick = e => { const b = e.target.closest('button[data-ea]'); if (b) tcSend(b.dataset.ea); };
+function renderTC() {
+  const now = Date.now() / 1000;
+  $('tclog').innerHTML = tcList.slice(-5).reverse().map(c => {
+    const bad = /rejected|failed/.test(c.status), wait = /waiting|sent/.test(c.status);
+    const st = c.status === 'waiting for pass' && dlState ? `waiting, pass in ${Math.round(dlState.next_in_s)} s` : c.status;
+    return `<li><span class="st${bad ? ' bad' : wait ? ' wait' : ''}">${esc(st)}</span>` +
+           `<span class="lbl">${esc(c.label)}${c.code ? ` (failure code ${esc(c.code)})` : ''}</span></li>`;
+  }).join('');
+}
+setInterval(async () => {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    tcList = s.tc || []; timeCorr = s.time_corr; renderTC(); renderTime();
+  } catch (e) {}
+}, 2000);
+function renderTime() {
+  const t = timeCorr;
+  if (!t || !t.n || t.n < 2) return;
+  const off = t.offset_s, drift = t.drift_ppm === null || t.drift_ppm === undefined ? 'drift needs a minute of reports'
+    : `drift ${t.drift_ppm.toFixed(1)} ppm`;
+  $('timeline').innerHTML = `On-board time: ${t.n} reports (TM[9,2]), fit residual <b>${t.resid_ms.toFixed(1)} ms</b>, ${drift}`;
+}
 $('freeze').onclick = () => {
   if (frozenAt !== null) return setFrozen(null);
   const v = verdicts[verdicts.length - 1];
@@ -845,6 +910,7 @@ async function init() {
     else if (m.type === 'report') { reports[m.incident] = m.report; renderFeed(); }
     else if (m.type === 'escalation') { escalations.push(m); renderFeed(); }
     else if (m.type === 'downlink') { noteDownlink(m); renderFeed(); }
+    else if (m.type === 'tc') { tcList = m.tc; renderTC(); }
   };
   // "next pass in N s" on queued findings counts down
   setInterval(() => { if (verdicts.some(v => !downlinked.has(v.incident))) renderFeed(); }, 5000);
@@ -1261,6 +1327,8 @@ function frame() {
       if (sy > vo.y + 56 && sy < vo.y + vo.h - 30) label('Landsat 8', sx + 9, sy - 7, font(12, 600), WHITE);
     }
   }
+  if (tick && tick.sat && tick.sat.eclipse)
+    label("In Earth's shadow: on battery, payload off", vo.x + 12, vo.y + vo.h - 32, font(12.5), DIM, 'left', vo.w - 24);
   if (dl && dl.period_s) {
     const txt = dl.in_pass ? `In contact with Svalbard, ${Math.round(dl.pass_left_s)} s left` : `No contact, next pass in ${Math.round(dl.next_in_s)} s`;
     label(txt, vo.x + 12, vo.y + vo.h - 14, font(13, dl.in_pass ? 700 : 400), dl.in_pass ? BLUE : DIM, 'left', vo.w - 24);
