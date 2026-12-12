@@ -198,6 +198,7 @@ void *blamer_main(void *arg);
 
 /* actuate.c */
 void  actuate(verdict_t *v);
+uint64_t actuate_last_restart_ns(void);
 void  escalate(int incident, const char *why);   /* ask the mode manager for safe mode */
 void *undo_main(void *arg);
 int   undo_all(void);

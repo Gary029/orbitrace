@@ -307,6 +307,11 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
      * leaves a wait chain to follow, which takes precedence for a task using no CPU. */
     int stuck = in_job && b_resp > 0 && inflight_ms >= 10.0 * b_resp && inflight_ms >= 0.5 * dl_ms;
     int no_chain = best < 0 || cands[best].kind == CAUSE_UNKNOWN;
+    /* Within 2 s of a supervised restart a client may still be reconnecting to the new
+     * server process (a short sleep, mid-job): that wait is ours, not a hung task. Seen in
+     * campaign 20261230: attitude_ctl was called hung and restarted right after bus_server. */
+    uint64_t lr = actuate_last_restart_ns();
+    int after_restart = lr && ot_now_ns() - lr < 2000000000ull;
 
     /* Self drift only when the sampler confirmed a sustained, still-rising climb. A late task
      * that is merely running, with no confirmed drift, has no culprit: unless the deadline
@@ -328,6 +333,8 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
                  ts->name, inflight_ms, b_resp);
         snprintf(v.chain[v.nchain++], OTD_TXT, "it used %.0f%% of the CPU while sampled and never finished the job", self_pct);
         snprintf(v.chain[v.nchain++], OTD_TXT, "a job that never ends: a corrupted loop bound or state, as a radiation upset causes");
+    } else if (stuck && self_pct < 5.0 && running == 0 && no_chain && after_restart) {
+        return;                                          /* reconnecting after our own restart */
     } else if (stuck && self_pct < 5.0 && running == 0 && no_chain) {
         v.cause = CAUSE_HUNG;
         v.agree = nc;

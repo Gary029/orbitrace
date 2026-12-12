@@ -34,6 +34,13 @@ static action_t acts[MAX_ACTIONS];
 static pthread_mutex_t act_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t last_restart_ns, last_self_restart_ns;
 
+/* When orbitraced last restarted any process (blame.c: a client still reconnecting to a
+ * restarted server waits mid-job, using no CPU, and is not hung). */
+uint64_t actuate_last_restart_ns(void)
+{
+    return last_restart_ns > last_self_restart_ns ? last_restart_ns : last_self_restart_ns;
+}
+
 /* ---------- escalation ladder ----------
  * Rung 1-3 are the actions above (cap, boost, restart; or reorder). Each action is
  * followed up: if the protected task still misses FOLLOW_MISSES deadlines within
