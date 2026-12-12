@@ -72,6 +72,10 @@ FIXES = {
     "lock_holder": "Shorten the critical section held by the lock holder.",
     "self_drift": "Profile the late task: its own computation is growing; check inputs and "
                   "algorithm complexity.",
+    "hung": "Find what corrupted the task's state: add EDAC/ECC coverage or a checksum on the "
+            "state it waits on, and a per-task heartbeat so the stuck task is restarted at once.",
+    "runaway": "Bound every loop in the task (a maximum iteration count), protect loop limits "
+               "with checksums or triple redundancy, and keep the restart supervisor in place.",
     "unknown": "Inspect the black box trace around the incident in the QNX System Profiler.",
     "platform_stall": "No flight software change: the processor itself lost time. Check the "
                       "hypervisor or board firmware (SMIs, power management) for latency spikes.",
@@ -90,6 +94,10 @@ def template(v):
         "slow_server": f'{v["late_task"]} was blocked waiting for a reply from {culprit}, which was stalled.',
         "lock_holder": f'{v["late_task"]} waited on a lock held by {culprit}.',
         "self_drift": f'{v["late_task"]} itself is taking longer per job; no other thread is to blame.',
+        "hung": f'{v["late_task"]} stopped in the middle of a job, using no CPU and waiting on '
+                'something no thread will deliver: its own state is corrupted.',
+        "runaway": f'{v["late_task"]} never finished its job and kept the CPU: a loop that does '
+                   'not end, from corrupted state.',
         "platform_stall": f'{v["late_task"]} missed its deadline while the whole machine stalled; '
                           'no flight thread is to blame.',
     }.get(v["cause"], f'{v["late_task"]} was late; the cause could not be determined.')

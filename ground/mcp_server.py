@@ -48,6 +48,15 @@ CAUSES = {
     "platform_stall": ("orbitraced's own 2 ms sampler on the other CPU was held off at the same "
                        "moment: the whole machine lost time (hypervisor, firmware), not a task.",
                        "No action on the flight software."),
+    "hung": ("The task has been inside one job for over 10 times its normal response, using almost "
+             "no CPU, with no wait chain to another thread: it waits for something that will never "
+             "come, typically corrupted state such as a radiation upset (single-event upset).",
+             "Restart that task through the supervisor; a fresh process clears the corrupted state. "
+             "Allowed even for a critical task, since it is already not doing its job."),
+    "runaway": ("The task has been inside one job for over 10 times its normal response and used "
+                "most of the CPU: its job never ends (a corrupted loop bound or state).",
+                "Restart that task through the supervisor, before the hardware watchdog resets the "
+                "whole computer."),
     "unknown": ("No consistent wait chain or CPU culprit in the samples.", "Advice only."),
 }
 
@@ -190,7 +199,7 @@ TOOLS = [
     ("get_campaign_results", "Published blind fault-campaign scores and the containment on/off comparison, "
      "read from docs/results.", {}, t_campaign_results),
     ("explain_cause", "What a cause class means and what Orbitrace does about it. Without a cause, lists all.",
-     {"cause": {"type": "string", "description": "e.g. cpu_hog, priority_inversion, slow_server, self_drift, platform_stall"}},
+     {"cause": {"type": "string", "description": "e.g. cpu_hog, priority_inversion, slow_server, self_drift, platform_stall, hung, runaway"}},
      t_explain_cause),
 ]
 

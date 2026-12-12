@@ -1,6 +1,6 @@
 /*
  * fsw_inject - trigger a fault in the demo flight software.
- * Usage: fsw_inject <none|ai-spike|inversion|slow-server|drift|nav-search> [duration_ms=3000]
+ * Usage: fsw_inject <none|ai-spike|inversion|slow-server|drift|nav-search|seu-hang|seu-runaway> [duration_ms=3000]
  * Prints the injection time (CLOCK_MONOTONIC ns) so detection latency can be measured.
  */
 #include "fsw.h"
@@ -13,7 +13,7 @@
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "usage: fsw_inject <none|ai-spike|inversion|slow-server|drift|nav-search> [ms]\n");
+        fprintf(stderr, "usage: fsw_inject <none|ai-spike|inversion|slow-server|drift|nav-search|seu-hang|seu-runaway> [ms]\n");
         return 2;
     }
     int fault = -1;

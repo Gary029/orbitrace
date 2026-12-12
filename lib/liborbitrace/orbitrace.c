@@ -105,6 +105,11 @@ int ot_attach(void)
         for (int i_ = 0; i_ < (n); i_++)                                          \
             if ((arr)[i_].active && strncmp((arr)[i_].name, (nm), OT_NAME_LEN) == 0) \
                 { (out) = i_; break; }                                            \
+        /* a restarted process takes back its own retired slot first */          \
+        for (int i_ = 0; (out) < 0 && i_ < (n); i_++)                             \
+            if (strncmp((arr)[i_].name, (nm), OT_NAME_LEN) == 0 &&                \
+                __sync_bool_compare_and_swap(&(arr)[i_].active, 0, 2))            \
+                (out) = i_;                                                       \
         for (int i_ = 0; (out) < 0 && i_ < (n); i_++)                             \
             if (__sync_bool_compare_and_swap(&(arr)[i_].active, 0, 2)) {          \
                 strncpy((arr)[i_].name, (nm), OT_NAME_LEN - 1);                   \

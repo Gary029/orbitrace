@@ -53,6 +53,7 @@ typedef struct {
     int      at_risk;
     char     risk_reason[48];
     uint64_t last_blame_ns;
+    uint64_t start_head;          /* ring head when this process registered */
     /* new jobs since the last report (for the ground lanes) */
     double   fresh_ms[64];
     double   fresh_rel_ms[64], fresh_fin_ms[64];  /* since daemon start */
@@ -89,7 +90,10 @@ typedef struct {
 /* ---------- verdicts ---------- */
 enum cause {
     CAUSE_UNKNOWN = 0, CAUSE_CPU_HOG, CAUSE_PRIORITY_INVERSION, CAUSE_SLOW_SERVER,
-    CAUSE_LOCK_HOLDER, CAUSE_SELF_DRIFT, CAUSE_PLATFORM_STALL, CAUSE_COUNT
+    CAUSE_LOCK_HOLDER, CAUSE_SELF_DRIFT, CAUSE_PLATFORM_STALL,
+    CAUSE_HUNG,      /* stuck mid-job, using no CPU, waiting on nothing anyone will deliver */
+    CAUSE_RUNAWAY,   /* stuck mid-job, using the CPU: a job that never ends */
+    CAUSE_COUNT
 };
 extern const char *const cause_names[CAUSE_COUNT];
 

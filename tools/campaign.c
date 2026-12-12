@@ -77,7 +77,7 @@ int main(int argc, char **argv)
     printf("campaign: %d blind runs, seed %u, answer key %s\n", runs, seed, path);
 
     const int faults[] = { FAULT_AI_SPIKE, FAULT_INVERSION, FAULT_SLOW_SERVER, FAULT_DRIFT,
-                           FAULT_NAV_SEARCH };
+                           FAULT_NAV_SEARCH, FAULT_SEU_HANG, FAULT_SEU_RUNAWAY };
     const int nfaults = (int)(sizeof(faults) / sizeof(faults[0]));
     for (int r = 1; r <= runs; r++) {
         sleep_ms(5000 + rand() % 4000);               /* clean gap (plus 1 s of the window above) */

@@ -39,11 +39,13 @@ enum fsw_fault {
     FAULT_SLOW_SERVER,  /* bus_server stalls 15 ms inside each request */
     FAULT_DRIFT,        /* attitude_ctl's own computation grows 100% per second */
     FAULT_NAV_SEARCH,   /* star tracker lost lock: nav_filter runs a 25 ms full-sky search */
+    FAULT_SEU_HANG,     /* radiation upset in nav_filter's state: it waits for a frame that never comes */
+    FAULT_SEU_RUNAWAY,  /* radiation upset in a loop bound: nav_filter's job never ends */
     FAULT_COUNT
 };
 
 static const char *const fsw_fault_names[FAULT_COUNT] = {
-    "none", "ai-spike", "inversion", "slow-server", "drift", "nav-search"
+    "none", "ai-spike", "inversion", "slow-server", "drift", "nav-search", "seu-hang", "seu-runaway"
 };
 
 /* Mission modes, defined by mode_mgr. Work per job changes with the mode. */

@@ -32,7 +32,7 @@ typedef struct {
 
 static action_t acts[MAX_ACTIONS];
 static pthread_mutex_t act_lock = PTHREAD_MUTEX_INITIALIZER;
-static uint64_t last_restart_ns;
+static uint64_t last_restart_ns, last_self_restart_ns;
 
 /* ---------- escalation ladder ----------
  * Rung 1-3 are the actions above (cap, boost, restart; or reorder). Each action is
@@ -164,7 +164,11 @@ void actuate(verdict_t *v)
     /* A rate-monotonic reorder only moves the culprit below the task it starves; it keeps
      * all of its CPU, so it is allowed even when the culprit is itself critical. */
     int reorder = v->cause == CAUSE_CPU_HOG && v->rm_fix;
-    if (v->culprit_pid <= 0 || (!reorder && is_critical(v->culprit_pid))) {
+    /* A task stuck mid-job (hung or runaway) is already not doing its job: restarting that
+     * same task is allowed even when it is critical. Only when the culprit IS the late task. */
+    int self_restart = (v->cause == CAUSE_HUNG || v->cause == CAUSE_RUNAWAY) &&
+                       v->task >= 0 && v->task < OT_MAX_TASKS && g.tasks[v->task].pid == v->culprit_pid;
+    if (v->culprit_pid <= 0 || (!reorder && !self_restart && is_critical(v->culprit_pid))) {
         snprintf(v->action, sizeof(v->action), v->culprit_pid > 0 ? "advise only (culprit is critical)"
                                                                   : "advise only");
         return;
@@ -255,6 +259,24 @@ void actuate(verdict_t *v)
         } else if (kill(v->culprit_pid, SIGKILL) == 0) {
             last_restart_ns = now;
             snprintf(v->action, sizeof(v->action), "restarted %s (pid %d) via the supervisor",
+                     v->culprit, v->culprit_pid);
+        } else {
+            snprintf(v->action, sizeof(v->action), "restart failed: %s", strerror(errno));
+        }
+        break;
+
+    case CAUSE_HUNG:
+    case CAUSE_RUNAWAY:
+        if (!self_restart) {
+            snprintf(v->action, sizeof(v->action), "advise only");
+        } else if (now - last_self_restart_ns < 5000000000ull && last_self_restart_ns) {
+            snprintf(v->action, sizeof(v->action), "restart suppressed (one per 5 s)");
+        } else if (kill(v->culprit_pid, SIGKILL) == 0) {
+            last_self_restart_ns = now;
+            /* the killed process died mid-job; its slot is reset when the new one registers */
+            __atomic_store_n(&g.shm->tasks[v->task].in_job, 0, __ATOMIC_RELEASE);
+            snprintf(v->action, sizeof(v->action),
+                     "restarted %s (pid %d) via the supervisor: a fresh process clears the corrupted state",
                      v->culprit, v->culprit_pid);
         } else {
             snprintf(v->action, sizeof(v->action), "restart failed: %s", strerror(errno));

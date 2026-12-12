@@ -278,7 +278,8 @@ static void sample_once(void)
             }
         }
         if (!t->active || t->pid != st->pid) {         /* new task or restarted */
-            int keep_base = t->active && strcmp(t->name, st->name) == 0;
+            /* Same name in the same slot: a restart (also after the slot was retired above). */
+            int keep_base = t->name[0] && strcmp(t->name, st->name) == 0;
             task_state_t old = *t;
             memset(t, 0, sizeof(*t));
             if (keep_base) {                           /* a restart keeps its baselines */
@@ -294,6 +295,7 @@ static void sample_once(void)
             t->pid = st->pid; t->tid = st->tid; t->critical = st->critical;
             t->period_ns = st->period_ns; t->deadline_ns = st->deadline_ns;
             t->last_head = __atomic_load_n(&st->head, __ATOMIC_ACQUIRE);
+            t->start_head = t->last_head;
         }
         int mode = (int)__atomic_load_n(&g.shm->mode.mode, __ATOMIC_ACQUIRE);
         if (mode < 0 || mode >= OT_MAX_MODES) mode = 0;
@@ -341,10 +343,11 @@ static void sample_once(void)
         uint64_t cur_rel = __atomic_load_n(&st->cur_release_ns, __ATOMIC_ACQUIRE);
         if (in_job && now > cur_rel && (double)(now - cur_rel) / 1e6 > RISK_SHARE * dl) {
             risk = urgent = 1; why = "in-flight job past 70% of deadline";
-        } else if (!in_job && next_rel && now > next_rel &&
+        } else if (!in_job && next_rel && now > next_rel && head != t->start_head &&
                    (double)(now - next_rel) / 1e6 > RISK_SHARE * dl) {
             /* Released but not started: the task is being held off the CPU (or its
-             * release never arrived). Investigate while it is still waiting. */
+             * release never arrived). Investigate while it is still waiting. Not before the
+             * process's own first job: a restarted task picks its own first release. */
             risk = urgent = 1; why = "job not started 70% into its deadline";
         } else if (last_resp > RISK_SHARE * dl) {
             risk = urgent = 1; why = "response past 70% of deadline";

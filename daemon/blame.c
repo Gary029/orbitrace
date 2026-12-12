@@ -7,10 +7,14 @@
  *   holder READY         -> priority inversion: holder starved by a middle thread
  *   server asleep/busy   -> slow server
  *   RUNNING, CPU/job up  -> self drift
+ *   stuck mid-job (>10x its normal response), no wait chain:
+ *       ~no CPU             -> hung     (corrupted state, e.g. a radiation upset)
+ *       most of the CPU     -> runaway  (a job that never ends)
  */
 #include "orbitraced.h"
 
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +28,7 @@
 
 const char *const cause_names[CAUSE_COUNT] = {
     "unknown", "cpu_hog", "priority_inversion", "slow_server", "lock_holder", "self_drift",
-    "platform_stall"
+    "platform_stall", "hung", "runaway"
 };
 
 /* The longest platform stall that ended inside [from, to], or 0. */
@@ -216,12 +220,17 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
 {
     task_state_t *ts = &g.tasks[idx];
     int pid, tid;
-    double dl_ms, run_recent, b_run;
+    double dl_ms, run_recent, b_run, b_resp;
     int drift_ok;
     pthread_mutex_lock(&g.lock);
     pid = ts->pid; tid = ts->tid; dl_ms = ts->deadline_ns / 1e6;
     run_recent = task_run_recent(ts, 10); b_run = ts->b_run_mean; drift_ok = ts->drift_ok;
+    b_resp = ts->ever_baselined ? ts->b_resp_mean : 0;
     pthread_mutex_unlock(&g.lock);
+
+    /* The process is gone (restarted, or exited): its slot may still say "mid-job" until the
+     * new process registers, but there is nothing left to investigate. */
+    if (pid > 0 && kill(pid, 0) == -1 && errno == ESRCH) return;
 
     thr_t self;
     int task_prio = thr_status(pid, tid, &self, NULL) == 0 ? self.real_prio : 0;
@@ -247,7 +256,8 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
     ot_task_t *sht = &g.shm->tasks[idx];
     uint64_t tnow = ot_now_ns(), hd = __atomic_load_n(&sht->head, __ATOMIC_ACQUIRE);
     uint64_t cur_rel = __atomic_load_n(&sht->cur_release_ns, __ATOMIC_ACQUIRE);
-    if (__atomic_load_n(&sht->in_job, __ATOMIC_ACQUIRE)) {
+    int in_job = __atomic_load_n(&sht->in_job, __ATOMIC_ACQUIRE) != 0;
+    if (in_job) {
         if (tnow > cur_rel) inflight_ms = (double)(tnow - cur_rel) / 1e6;   /* no unsigned wrap */
     } else if (hd > 0) {
         /* not started yet: late since the release that should have come */
@@ -285,6 +295,18 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
         v.late_ms = inflight_ms > last ? inflight_ms : last;
     }
 
+    /* The late task's own CPU share over the sampling window. */
+    double self_pct = 0;
+    {
+        const thr_t *sa = snap_find(&snap_a, pid, tid), *sb = snap_find(&snap_b, pid, tid);
+        if (sa && sb && sb->cpu_ns > sa->cpu_ns && window) self_pct = 100.0 * (sb->cpu_ns - sa->cpu_ns) / window;
+    }
+    /* Stuck mid-job: one job in flight for over 10x the task's normal response time and at
+     * least half its deadline. Growth (drift) tops out far below that; a fault elsewhere
+     * leaves a wait chain to follow, which takes precedence for a task using no CPU. */
+    int stuck = in_job && b_resp > 0 && inflight_ms >= 10.0 * b_resp && inflight_ms >= 0.5 * dl_ms;
+    int no_chain = best < 0 || cands[best].kind == CAUSE_UNKNOWN;
+
     /* Self drift only when the sampler confirmed a sustained, still-rising climb. A late task
      * that is merely running, with no confirmed drift, has no culprit: unless the deadline
      * was actually missed, that is a transient (host noise) and is dropped below. */
@@ -295,6 +317,26 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
         v.culprit_pid = pid; v.culprit_tid = tid; v.culprit_prio = task_prio;
         snprintf(v.chain[v.nchain++], OTD_TXT, "%s spends its time running, not waiting", ts->name);
         snprintf(v.chain[v.nchain++], OTD_TXT, "its CPU time per job rose from %.2f ms to %.2f ms", b_run, run_recent);
+    } else if (stuck && self_pct >= 50.0) {
+        v.cause = CAUSE_RUNAWAY;
+        v.agree = nc;
+        snprintf(v.culprit, sizeof(v.culprit), "%s", ts->name);
+        v.culprit_pid = pid; v.culprit_tid = tid; v.culprit_prio = task_prio;
+        v.culprit_cpu_pct = self_pct;
+        snprintf(v.chain[v.nchain++], OTD_TXT, "%s has been inside one job for %.0f ms; its jobs normally take %.1f ms",
+                 ts->name, inflight_ms, b_resp);
+        snprintf(v.chain[v.nchain++], OTD_TXT, "it used %.0f%% of the CPU while sampled and never finished the job", self_pct);
+        snprintf(v.chain[v.nchain++], OTD_TXT, "a job that never ends: a corrupted loop bound or state, as a radiation upset causes");
+    } else if (stuck && self_pct < 5.0 && running == 0 && no_chain) {
+        v.cause = CAUSE_HUNG;
+        v.agree = nc;
+        snprintf(v.culprit, sizeof(v.culprit), "%s", ts->name);
+        v.culprit_pid = pid; v.culprit_tid = tid; v.culprit_prio = task_prio;
+        snprintf(v.chain[v.nchain++], OTD_TXT, "%s has been inside one job for %.0f ms; its jobs normally take %.1f ms",
+                 ts->name, inflight_ms, b_resp);
+        if (best >= 0 && cands[best].nchain) snprintf(v.chain[v.nchain++], OTD_TXT, "%s", cands[best].chain[0]);
+        snprintf(v.chain[v.nchain++], OTD_TXT, "it used %.1f%% of the CPU and no registered thread holds what it waits for", self_pct);
+        snprintf(v.chain[v.nchain++], OTD_TXT, "stuck waiting on nothing that will come: corrupted state, as a radiation upset causes");
     } else if (running > bestn) {
         v.cause = CAUSE_UNKNOWN;
         v.agree = running;
@@ -373,6 +415,7 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
     /* Weak evidence (few samples agree) is not a verdict; neither is an unexplained
      * risk that never became a miss. */
     int weak = v.cause != CAUSE_SELF_DRIFT && v.cause != CAUSE_PLATFORM_STALL &&
+               v.cause != CAUSE_HUNG && v.cause != CAUSE_RUNAWAY &&
                (v.agree < 3 || v.agree * 10 < v.samples * 4);
     if (g.verbose) {
         printf("orbitraced: t=%.3f investigated %s (%s): %s/%s agree %d/%d running %d late %.1f ms%s\n",
@@ -381,6 +424,7 @@ static void investigate(int idx, uint64_t detect_ns, const char *reason)
         fflush(stdout);
     }
     if (weak && v.cause != CAUSE_UNKNOWN) v.cause = CAUSE_UNKNOWN;
+    if (pid > 0 && kill(pid, 0) == -1 && errno == ESRCH) return;   /* died while sampled */
     if ((v.cause == CAUSE_UNKNOWN || v.cause == CAUSE_PLATFORM_STALL) && v.late_ms <= v.deadline_ms) return;
 
     /* The same task, cause and culprit (by name: a restart changes the pid) within 6 s

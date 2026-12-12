@@ -20,10 +20,17 @@ EXPECTED = {
     "slow-server": ("slow_server", "bus_server"),
     "drift": ("self_drift", "attitude_ctl"),
     "nav-search": ("cpu_hog", "nav_filter"),
+    "seu-hang": ("hung", "nav_filter"),
+    "seu-runaway": ("runaway", "nav_filter"),
 }
 # nav_filter is itself a monitored critical task: seen from its own side, its CPU time per
 # job jumped 12x, so "self_drift / nav_filter" names the same culprit for the same reason.
 ALSO_CORRECT = {"nav-search": {("self_drift", "nav_filter")}}
+# A runaway nav_filter first starves attitude_ctl: the first finding is that CPU hog, and the
+# reorder that follows protects attitude_ctl; the runaway itself is diagnosed when nav_filter's
+# own job has run 10x too long. For this fault the run counts as correct when that diagnosis is
+# in the window, and the first finding is still reported.
+FINAL_DIAGNOSIS = {"seu-runaway"}
 GRACE_NS = 1_000_000_000
 
 
@@ -52,8 +59,10 @@ def main():
         cand = [v for v in verdicts if v["detect_ns"] <= e and v.get("verdict_ns", v["detect_ns"]) >= s]
         for v in cand:
             used.add(id(v))
-        v = cand[0] if cand else None
         exp_cause, exp_culprit = EXPECTED[r["fault"]]
+        v = cand[0] if cand else None
+        if r["fault"] in FINAL_DIAGNOSIS:
+            v = next((c for c in cand if (c["cause"], c["culprit"]) == (exp_cause, exp_culprit)), v)
         got = (v["cause"], v["culprit"]) if v else ("missed", "")
         ok = v is not None and (got == (exp_cause, exp_culprit) or got in ALSO_CORRECT.get(r["fault"], ()))
         lat = (v["detect_ns"] - s) / 1e6 if v else None

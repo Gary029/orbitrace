@@ -8,6 +8,15 @@
  * a full-sky "lost in space" search (25 ms per job, FAULT_NAV_SEARCH) and the attitude
  * loop starts missing deadlines. Orbitrace names nav_filter and the ordering mistake.
  *
+ * Radiation upsets (FAULT_SEU_HANG, FAULT_SEU_RUNAWAY) corrupt the process's own state, so
+ * they last until the process restarts (or, standing in for a ground operator's eventual
+ * reset, until the fault window ends):
+ *   hang     a flipped bit in the expected star-tracker frame number: the job waits for a
+ *            frame that never arrives (blocked on a semaphore nobody posts, no CPU used);
+ *   runaway  a flipped bit in a loop bound: the job never finishes (100% CPU at prio 55,
+ *            which starves the 100 Hz loop until the hardware watchdog resets the computer).
+ * A freshly started process ignores an upset injected before it started.
+ *
  * It sleeps on clock_nanosleep, not a timer pulse. A pulse carries its own priority and
  * the receiving thread runs at it (message-driven priority), so re-prioritising a
  * pulse-driven thread with SchedSet lasts only until its next pulse: found the hard way
@@ -16,6 +25,8 @@
 #include "fsw.h"
 #include "orbitrace.h"
 
+#include <errno.h>
+#include <semaphore.h>
 #include <stdio.h>
 #include <sys/neutrino.h>
 #include <time.h>
@@ -36,6 +47,9 @@ int main(void)
     printf("nav_filter: running, period 100 ms, prio 55\n");
 
     uint64_t t0 = ot_now_ns() + PERIOD_NS, k = 0;
+    uint32_t seen_seq = __atomic_load_n(&c->fault_seq, __ATOMIC_ACQUIRE);  /* upsets before we started */
+    sem_t frame;                    /* posted by the star tracker driver; here: never */
+    sem_init(&frame, 0, 0);
     for (;;) {
         uint64_t release = t0 + k * PERIOD_NS;
         struct timespec at = { (time_t)(release / 1000000000ull), (long)(release % 1000000000ull) };
@@ -45,6 +59,16 @@ int main(void)
         int mode = c->mode;
         uint64_t work = work_by_mode[mode >= 0 && mode < MODE_COUNT ? mode : MODE_NOMINAL];
         if (fsw_fault_active(c, FAULT_NAV_SEARCH)) work = SEARCH_NS;   /* lost in space */
+        uint32_t seq = __atomic_load_n(&c->fault_seq, __ATOMIC_ACQUIRE);
+        if (seq != seen_seq && fsw_fault_active(c, FAULT_SEU_HANG)) {
+            seen_seq = seq;
+            uint64_t until = c->fault_until_ns;
+            struct timespec at = { (time_t)(until / 1000000000ull), (long)(until % 1000000000ull) };
+            while (sem_timedwait_monotonic(&frame, &at) == -1 && errno == EINTR) {}
+        } else if (seq != seen_seq && fsw_fault_active(c, FAULT_SEU_RUNAWAY)) {
+            seen_seq = seq;
+            while (ot_now_ns() < c->fault_until_ns) ot_spin_cpu_ns(1000000ull);
+        }
         ot_spin_cpu_ns(work);
         ot_job_end(h);
         uint64_t end = ot_now_ns();

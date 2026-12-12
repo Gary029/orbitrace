@@ -281,7 +281,7 @@ const FONT = '"TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-serif';
 const font = (size, weight = 400) => `${weight} ${size}px ${FONT}`;
 const CAUSE = { cpu_hog: 'CPU hog', priority_inversion: 'Priority inversion', slow_server: 'Slow server',
                 lock_holder: 'Lock holder', self_drift: 'Self drift', platform_stall: 'Platform stall',
-                unknown: 'Cause not determined' };
+                hung: 'Hung task', runaway: 'Runaway task', unknown: 'Cause not determined' };
 const SCHED_MS = 250, KEEP_MS = 20000, RESP_MS = 20000, SPORADIC = 4;
 
 let nowMs = 0, frozenAt = null, lastRx = 0, target = null, tick = null;
@@ -459,6 +459,8 @@ function rolesOf(v) {
   const roles = {}, arrows = [], srv = serverOf(v);
   if (!v) return { roles, arrows };
   if (v.cause === 'self_drift') { roles[v.late_task] = 'slowing down'; return { roles, arrows }; }
+  if (v.cause === 'hung') { roles[v.late_task] = 'stuck, no CPU'; return { roles, arrows }; }
+  if (v.cause === 'runaway') { roles[v.late_task] = 'stuck, running'; return { roles, arrows }; }
   if (v.culprit) roles[v.culprit] = 'culprit';
   if (v.cause === 'priority_inversion') {
     if (srv) { roles[srv] = 'server'; arrows.push([v.late_task, srv, 'waits for reply']); arrows.push([srv, v.culprit, `blocked on ${v.lock || 'lock'}`]); }
@@ -681,6 +683,8 @@ function sentence(v) {
     case 'self_drift': return `${v.late_task} itself is taking longer per job.`;
     case 'cpu_hog': return `${v.culprit} used the CPU ahead of ${v.late_task}.`;
     case 'slow_server': return `${v.culprit} stalled while ${v.late_task} waited for its reply.`;
+    case 'hung': return `${v.late_task} stopped mid-job and waits for something that will never come: corrupted state, as a radiation upset causes.`;
+    case 'runaway': return `${v.late_task} never finishes its job and keeps the CPU: a loop that does not end, from corrupted state.`;
     case 'platform_stall': return `The whole machine stalled: Orbitrace's own sampler on the other CPU lost the same time.`;
     default: return v.culprit ? `${v.culprit} delayed ${v.late_task}.` : 'The delay could not be attributed to a thread.';
   }
