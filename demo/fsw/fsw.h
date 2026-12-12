@@ -58,7 +58,8 @@ static const char *const fsw_mode_names[MODE_COUNT] = { "safe", "nominal", "imag
  * Phase is counted from the centre of the ground pass over Svalbard, the orbit's northernmost
  * point. For Landsat 8's sun-synchronous orbit in December (beta angle about 25 degrees, 705 km)
  * the shadow covers about a third of the orbit and ends shortly before the northernmost point;
- * scaled to 90 s that is from 32 s to 2 s before the pass centre. An on-board orbit predictor
+ * scaled to 90 s that is from 32 s to 2 s before the pass centre (the ground station's SGP4
+ * geometry for the same orbit gives 32.2 s to 1.8 s: Figure 3 draws that arc dim). An on-board orbit predictor
  * gives a real satellite the same information. In eclipse the satellite runs on battery: the
  * payload is switched off and the processor runs 25% slower (power saving). */
 #define FSW_ORBIT_NS      90000000000ull

@@ -826,6 +826,8 @@ $('advise').onclick = () => tcSend(tick && tick.mode === 'advise' ? 'contain' : 
 $('undo').onclick = () => tcSend('undo');
 document.querySelectorAll('button.tc').forEach(b => b.onclick = () => tcSend(b.dataset.tc));
 let tcList = [], timeCorr = null;
+window.linkEvents = [];
+function linkEvent(dir) { if (window.linkEvents.length < 50) window.linkEvents.push({ dir }); }   // Figure 3 drains it
 async function tcSend(name) {
   const out = await post('/api/tc', { cmd: name });
   if (!/^queued/.test(out)) $('injectlog').textContent = out;
@@ -909,8 +911,12 @@ async function init() {
     } else if (m.type === 'verdict') addVerdict(m);
     else if (m.type === 'report') { reports[m.incident] = m.report; renderFeed(); }
     else if (m.type === 'escalation') { escalations.push(m); renderFeed(); }
-    else if (m.type === 'downlink') { noteDownlink(m); renderFeed(); }
-    else if (m.type === 'tc') { tcList = m.tc; renderTC(); }
+    else if (m.type === 'downlink') { noteDownlink(m); renderFeed(); linkEvent('down'); }
+    else if (m.type === 'tc') {
+      // a command that just left the ground goes up the link in Figure 3
+      for (const c of m.tc) if (c.status === 'sent' && !tcList.some(o => o.seq === c.seq && o.status === 'sent')) linkEvent('up');
+      tcList = m.tc; renderTC();
+    }
   };
   // "next pass in N s" on queued findings counts down
   setInterval(() => { if (verdicts.some(v => !downlinked.has(v.incident))) renderFeed(); }, 5000);
@@ -1136,11 +1142,35 @@ stationM.position.copy(sphereDir(STATION.lat, STATION.lon).multiplyScalar(1.003)
 const satDot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
 so.add(satDot);
 const pathGeo = new THREE.BufferGeometry();
-const path = new THREE.Line(pathGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
+const path = new THREE.Line(pathGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55 }));
 so.add(path);
 const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
 const link = new THREE.Line(linkGeo, new THREE.LineDashedMaterial({ color: 0x8fbaff, dashSize: 0.03, gapSize: 0.02, transparent: true, opacity: 0 }));
 so.add(link);
+// Packets on the link during a pass: telecommands going up (station colour), telemetry
+// packets coming down (link colour). One dot per real packet, 2 s across.
+const pktGeo = new THREE.SphereGeometry(0.02, 12, 8);
+const pktUp = new THREE.MeshBasicMaterial({ color: 0xffd27a }), pktDown = new THREE.MeshBasicMaterial({ color: 0x8fbaff });
+const pkts = [];                                         // { mesh, dir: 'up'|'down', t0 }
+// Cylindrical Earth shadow (scene units, Earth radius 1): behind the Earth and inside its radius.
+const inShadow = (p, s) => { const d = p.dot(s); return d < 0 && p.clone().addScaledVector(s, -d).length() < 1; };
+// The South Atlantic Anomaly: where the inner Van Allen belt dips closest to the surface, and
+// where low-orbit satellites take most of their single-event upsets. Outline at about 200 km
+// altitude, roughly 50S-0, 90W-20E (centre near 26S 50W); an outline, not a flux model.
+const saaPts = [];
+for (let i = 0; i <= 96; i++) {
+  const a = i / 96 * 2 * Math.PI;
+  saaPts.push(sphereDir(-26 + 21 * Math.sin(a), -38 + 52 * Math.cos(a)).multiplyScalar(1.004));
+}
+const saa = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(saaPts),
+  new THREE.LineDashedMaterial({ color: 0xff8a7a, dashSize: 0.025, gapSize: 0.018, transparent: true, opacity: 0.7 }));
+saa.computeLineDistances(); earthO.add(saa);
+const saaLabelAt = sphereDir(-26, -38).multiplyScalar(1.004);
+// Where the satellite was when Orbitrace diagnosed a radiation upset (hung or runaway task).
+const upsetMark = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.036, 32),
+  new THREE.MeshBasicMaterial({ color: 0xff6b5e, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+so.add(upsetMark);
+let upsetSeen = null, upsetAt = -1e9, upsetText = '';
 
 // ---------------------------------------------------------------- pointing scene
 const sa = new THREE.Scene(), ca = new THREE.PerspectiveCamera(34, 1, 0.01, 400);
@@ -1150,7 +1180,7 @@ const earthP = new THREE.Mesh(new THREE.SphereGeometry(40, 128, 96), earthMateri
 earthP.position.set(0, -44, 0); ground.add(earthP);
 const haloP = new THREE.Mesh(new THREE.SphereGeometry(41.6, 96, 64), haloMaterial()); haloP.position.copy(earthP.position); ground.add(haloP);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6); sa.add(sun); sa.add(sun.target);
-sa.add(new THREE.AmbientLight(0x8899bb, 0.35));
+const amb = new THREE.AmbientLight(0x8899bb, 0.35); sa.add(amb);
 const body = new THREE.Group(); sa.add(body);
 let modelReady = false, modelFailed = false;
 const gltfLoader = new GLTFLoader();
@@ -1165,7 +1195,23 @@ gltfLoader.load('/space/landsat8.glb', gltf => {
   body.add(holder); modelReady = true;
 }, undefined, () => { modelFailed = true; });
 // read-only status, for checking the figure from the console
-window.fig3Status = () => ({ webgl: !!renderer, orbit: !!satrec, model: modelReady, modelFailed, frames: drawn3 });
+window.fig3Status = () => ({ webgl: !!renderer, orbit: !!satrec, model: modelReady, modelFailed, frames: drawn3,
+  shadow: shadowPhases() });
+let pathDark = 0;
+// Eclipse on the real orbit, as fractions of a revolution from the northernmost point (checks
+// the flight software's eclipse window against the geometry drawn here).
+function shadowPhases() {
+  if (!satrec || !tRef) return null;
+  const se = sunEci(new Date(tRef)), s = new THREE.Vector3(se.x, se.z, -se.y).normalize(), out = [];
+  let prev = null;
+  for (let i = -500; i <= 500; i++) {
+    const p = propagate(new Date(tRef + i / 1000 * periodMin * 60000));
+    const sh = p ? inShadow(eciToScene(p), s) : false;
+    if (prev !== null && sh !== prev) out.push([sh ? 'enter' : 'exit', i / 1000]);
+    prev = sh;
+  }
+  return out;
+}
 let drawn3 = 0;
 const MODEL_ROT = [0, 0, 0];                            // the model's own axes to our nadir-down frame
 const boreMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
@@ -1177,7 +1223,7 @@ tgtLine.computeLineDistances(); sa.add(tgtLine);
 
 // ---------------------------------------------------------------- frame
 const ease = (cur, target, dtMs, tauMs) => (reduce.matches || tauMs <= 0) ? target : cur + (target - cur) * (1 - Math.exp(-dtMs / tauMs));
-let cycle0 = null, lastT = performance.now(), anchor = null, lastDl = null, lastWord = '', reqPx = null, linkV = 0, pathAt = 0;
+let cycle0 = null, lastT = performance.now(), anchor = null, lastDl = null, lastWord = '', reqPx = null, linkV = 0, pathAt = 0, eclV = 0;
 const shown = { x: 0, y: 0 }, camO = new THREE.Vector3(0.4, 1.6, 3.6), lookO = new THREE.Vector3();
 co.position.copy(camO); co.lookAt(lookO);            // a whole-Earth view until the orbit has loaded
 loadOrbit().catch(() => { satrec = null; });
@@ -1242,14 +1288,28 @@ function frame() {
       geo = SAT.eciToGeodetic(p, gmst);
       if (now - pathAt > 1500 || !pathGeo.attributes.position) {   // one revolution around now
         const pts = [];
-        for (let i = -60; i <= 60; i++) { const q = propagate(new Date(date.getTime() + i * periodMin * 60000 / 120)); if (q) pts.push(eciToScene(q)); }
-        pathGeo.setFromPoints(pts); pathAt = now;
+        const cols = [];
+        for (let i = -60; i <= 60; i++) {
+          const q = propagate(new Date(date.getTime() + i * periodMin * 60000 / 120));
+          if (!q) continue;
+          const v3 = eciToScene(q);
+          pts.push(v3);
+          const dark = inShadow(v3, sunW);                  // the arc in Earth's shadow, drawn dim
+          cols.push(dark ? 0.32 : 1, dark ? 0.36 : 1, dark ? 0.5 : 1);
+        }
+        pathGeo.setFromPoints(pts);
+        pathGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        pathAt = now;
       }
       // camera: above and behind the satellite, easing so the turn is smooth
       const up = sp.clone().normalize();
       const v = SAT.propagate(satrec, date).velocity, vel = new THREE.Vector3(v.x, v.z, -v.y).normalize();
-      const want = up.clone().multiplyScalar(3.1).add(vel.clone().multiplyScalar(-2.2)).add(up.clone().cross(vel).multiplyScalar(0.9));
-      const wantLook = up.clone().multiplyScalar(0.25);
+      // In contact the camera eases in over the satellite and the station so the link and its
+      // packets read; out of contact it pulls back to show the orbit.
+      const k = linkV;
+      const want = up.clone().multiplyScalar(3.1 - 1.55 * k).add(vel.clone().multiplyScalar(-2.2 + 1.6 * k))
+        .add(up.clone().cross(vel).multiplyScalar(0.9 - 0.45 * k));
+      const wantLook = up.clone().multiplyScalar(0.25 + 0.72 * k);
       if (reduce.matches) { camO.copy(want); lookO.copy(wantLook); }
       else { camO.lerp(want, 1 - Math.exp(-dt / 600)); lookO.lerp(wantLook, 1 - Math.exp(-dt / 600)); }
       co.position.copy(camO); co.up.copy(up); co.lookAt(lookO);
@@ -1258,6 +1318,41 @@ function frame() {
     }
   }
   linkV = ease(linkV, inPass, dt, 250); link.material.opacity = 0.9 * linkV;
+  // the satellite in shadow: the on-board power state, as the flight software reports it
+  const ecl = typeof tick !== 'undefined' && tick && tick.sat && tick.sat.eclipse ? 1 : 0;
+  eclV = ease(eclV, ecl, dt, 400);
+  satDot.material.color.setRGB(1 - 0.55 * eclV, 1 - 0.5 * eclV, 1 - 0.3 * eclV);
+  sun.intensity = 2.6 * (1 - 0.94 * eclV);
+  amb.intensity = 0.35 - 0.2 * eclV;
+  // packets: new link events become dots; a dot crosses in 2 s
+  for (const e of (window.linkEvents || []).splice(0)) {
+    if (pkts.length > 24 || !inPass) continue;
+    const m = new THREE.Mesh(pktGeo, e.dir === 'up' ? pktUp : pktDown);
+    so.add(m); pkts.push({ mesh: m, dir: e.dir, t0: now + (pkts.length % 8) * 250 });
+  }
+  {
+    const a = satDot.position, b = stationM.getWorldPosition(new THREE.Vector3());
+    for (let i = pkts.length - 1; i >= 0; i--) {
+      const k = (now - pkts[i].t0) / 2000;
+      if (k > 1) { so.remove(pkts[i].mesh); pkts.splice(i, 1); continue; }
+      const f = Math.max(0, k), u = pkts[i].dir === 'up' ? f : 1 - f;   // 0 at the station, 1 at the satellite
+      pkts[i].mesh.position.copy(b).lerp(a, u);
+      pkts[i].mesh.visible = k >= 0;
+    }
+  }
+  // a radiation upset diagnosis marks where the satellite was, for 10 s
+  const vlist = typeof verdicts !== 'undefined' ? verdicts : [];
+  const lastUp = [...vlist].reverse().find(v => v.cause === 'hung' || v.cause === 'runaway');
+  if (lastUp && lastUp !== upsetSeen) {
+    upsetSeen = lastUp;
+    if (upsetSeen._rx !== undefined && nowMs - upsetSeen._rx < 3000) {
+      upsetAt = now; upsetMark.position.copy(satDot.position);
+      upsetText = `Radiation upset: ${lastUp.culprit} ${lastUp.cause}, restarted`;
+    }
+  }
+  const ua = now - upsetAt < 10000 ? 1 - Math.max(0, (now - upsetAt - 7000) / 3000) : 0;
+  upsetMark.material.opacity = 0.95 * ua;
+  upsetMark.lookAt(co.position);
 
   // pointing view: the ground below is the real sub-satellite point, lit by the real Sun
   if (geo) {
@@ -1325,6 +1420,29 @@ function frame() {
     if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1) {
       const sx = vo.x + (p.x + 1) / 2 * vo.w, sy = vo.y + (1 - p.y) / 2 * vo.h;
       if (sy > vo.y + 56 && sy < vo.y + vo.h - 30) label('Landsat 8', sx + 9, sy - 7, font(12, 600), WHITE);
+    }
+  }
+  {
+    const sw = saaLabelAt.clone().applyMatrix4(earthO.matrixWorld);
+    if (sw.clone().sub(co.position).dot(sw) < 0) {          // on the near side
+      const p = sw.clone().project(co);
+      if (Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.85) {
+        g.font = font(11.5, 600);
+        const tw = g.measureText('South Atlantic Anomaly').width;
+        const x = Math.min(vo.x + vo.w - 10 - tw / 2, Math.max(vo.x + 10 + tw / 2, vo.x + (p.x + 1) / 2 * vo.w));
+        label('South Atlantic Anomaly', x, vo.y + (1 - p.y) / 2 * vo.h + 4, font(11.5, 600), '#ffb3a8', 'center');
+      }
+    }
+  }
+  if (ua > 0) {
+    const p = upsetMark.position.clone().project(co);
+    if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1) {
+      g.globalAlpha = ua;
+      g.font = font(12, 700);
+      const tw = Math.min(g.measureText(upsetText).width, vo.w - 24), sx = vo.x + (p.x + 1) / 2 * vo.w;
+      const x = sx + 14 + tw > vo.x + vo.w - 10 ? Math.max(vo.x + 12, sx - 14 - tw) : sx + 14;   // flip left near the edge
+      label(upsetText, x, vo.y + (1 - p.y) / 2 * vo.h + 18, font(12, 700), RED, 'left', vo.w - 24);
+      g.globalAlpha = 1;
     }
   }
   if (tick && tick.sat && tick.sat.eclipse)
