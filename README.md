@@ -118,6 +118,7 @@ own 100 ms deadline: Orbitrace reported nothing. Arguably right, but it is a mis
 
 | Seed | Build | Correct | False alarms | Report |
 | --- | --- | --- | --- | --- |
+| 20261213 (rerun) | with the three CBMC fixes; containment on, 0 watchdog resets, 0 escalations. Both misses are nav-search faults injected while an earlier reorder of `nav_filter` was still in force (0 deadline misses in their windows) | 28 / 30 | 0 | [campaign-20261213-fixed.md](docs/results/campaign-20261213-fixed.md) |
 | 20261222 | final + CCSDS packets, pass summary, worst-case estimate; containment on | 26 / 30 | 1 | [campaign-20261222-contain.md](docs/results/campaign-20261222-contain.md) |
 | 20261222 | same, advise only | 29 / 30 | 0 | [campaign-20261222-advise.md](docs/results/campaign-20261222-advise.md) |
 | 20261221 | final | 30 / 30 | 0 | [campaign-20261221.md](docs/results/campaign-20261221.md) |
