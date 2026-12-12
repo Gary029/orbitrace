@@ -116,7 +116,12 @@ Density is high but calm. Normal operation is black, white and grey; colour ente
 
 ## Colors
 
-An ink-on-paper neutral scale carrying four signal colours, each bound to one scheduling meaning. The values exist twice in the build, as CSS custom properties and as the canvas colour table; they must stay identical.
+An ink-on-paper neutral scale carrying four signal colours, each bound to one scheduling meaning. The CSS custom properties are the single source: the canvas colour table is read from them (`readTheme()`), so the figures switch with the page.
+
+### Two themes, one system
+- **Control room** (default, `data-theme="dark"`): the same tokens inverted for a dim operations room, so Figure 3's view of space sits in the page instead of punching a hole in it. Paper `#0e1217`, ink `#e7eaed`, ink-2 `#b2b9c0`, ink-3 `#8e969e`; signals lifted to stay legible on dark (release `#74a7ec`, miss `#ff6b5e`, risk `#e3a548`, ok `#62c28e`). Structural frames drop to `--frame` `#3d4650` so borders stop competing with data; button strokes keep `--frame-2` `#79828c`; lane baselines use `--lane`. Text on a red tag uses `--on-miss` (dark on light red).
+- **Report style** (`?theme=light` or the top-bar button, remembered in localStorage): the original ink-on-paper figures, for print and reading.
+- Every rule below applies to both: no glow, no gradients, one red that shouts, a word beside every colour.
 
 ### Primary
 - **Figure Ink** (ink): text, figure frames, the 1.5px structural rules, button strokes, the hatched execution blocks, wait-chain arrows and the pressed-button fill. The system's voice.

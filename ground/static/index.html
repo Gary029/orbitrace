@@ -14,17 +14,28 @@
     --paper: #ffffff; --ink: #111315; --ink-2: #4a5057; --ink-3: #6b7178;
     --rule: #d9dcdf; --rule-2: #eceef0; --wash: #f5f6f7;
     --release: #1f5fae; --miss: #c42b23; --risk: #9a5a00; --ok: #2c6a49;
+    --frame: #111315; --frame-2: #111315; --scroll: #c4c8cc; --on-miss: #ffffff; --lane: #111315;
     --sans: "TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  /* Control room (default): the same rules as the report style, inverted for a dim room and
+     for the space view to sit in. No glow, no gradients; one red for misses. Body text keeps
+     at least 7:1 against the background, secondary text 4.5:1. */
+  :root[data-theme="dark"] {
+    --paper: #0e1217; --ink: #e7eaed; --ink-2: #b2b9c0; --ink-3: #8e969e;
+    --rule: #2b323a; --rule-2: #1d232a; --wash: #171c22;
+    --release: #74a7ec; --miss: #ff6b5e; --risk: #e3a548; --ok: #62c28e;
+    --frame: #3d4650; --frame-2: #79828c; --scroll: #3d4650; --on-miss: #0e1217; --lane: #59626c;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html { background: var(--paper); color: var(--ink); }
   body { margin: 0; font: 15px/1.45 var(--sans); font-variant-numeric: tabular-nums; }
   ::selection { background: var(--rule); color: var(--ink); }
   :focus-visible { outline: 2px solid var(--release); outline-offset: 2px; }
-  * { scrollbar-width: thin; scrollbar-color: #c4c8cc transparent; }
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 
   .top { display: flex; align-items: baseline; gap: 28px; padding: 14px 28px 12px;
-         border-bottom: 1.5px solid var(--ink); flex-wrap: wrap; }
+         border-bottom: 1.5px solid var(--frame); flex-wrap: wrap; }
   .name { font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
   .name span { font-weight: 400; color: var(--ink-2); margin-left: 6px; }
   .stat { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
@@ -46,7 +57,7 @@
   .riskword { font-size: 14px; font-weight: 600; color: var(--ink-3); }
   .riskword.on { color: var(--risk); }
   .riskword.miss { color: var(--miss); }
-  canvas { display: block; width: 100%; border: 1px solid var(--ink); background: var(--paper); }
+  canvas { display: block; width: 100%; border: 1px solid var(--frame); background: var(--paper); }
   #sched { height: 400px; }
   #resp { height: 150px; }
   figcaption { font-size: 13px; color: var(--ink-2); margin-top: 8px; max-width: 110ch; }
@@ -54,7 +65,7 @@
   .key { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; white-space: nowrap; }
   .sw { display: inline-block; width: 14px; height: 12px; }
 
-  table.rg { border-collapse: collapse; width: 100%; font-size: 14px; border-top: 1px solid var(--ink); }
+  table.rg { border-collapse: collapse; width: 100%; font-size: 14px; border-top: 1px solid var(--frame); }
   table.rg th { font-weight: 400; color: var(--ink-3); font-size: 12.5px; text-align: right;
                 padding: 6px 0 4px 14px; border-bottom: 1px solid var(--rule); }
   table.rg td { text-align: right; padding: 4px 0 4px 14px; border-bottom: 1px solid var(--rule-2); }
@@ -106,7 +117,7 @@
   .controls h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
   button { font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--paper);
-           border: 1.5px solid var(--ink); border-radius: 3px; padding: 6px 12px; cursor: pointer; }
+           border: 1.5px solid var(--frame-2); border-radius: 3px; padding: 6px 12px; cursor: pointer; }
   button:hover { background: var(--wash); }
   button:active { transform: translateY(1px); }
   button:disabled { color: var(--ink-3); border-color: var(--rule); cursor: default; background: var(--paper); }
@@ -132,7 +143,7 @@
   aside { padding: 18px 24px 24px; max-height: calc(100vh - 52px); overflow: auto; position: sticky; top: 0; }
   aside h2 { margin: 0 0 10px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
   .empty { color: var(--ink-3); font-size: 14px; padding: 10px 0; }
-  .finding { border-top: 1.5px solid var(--ink); padding: 12px 0 14px; }
+  .finding { border-top: 1.5px solid var(--frame); padding: 12px 0 14px; }
   .fwho { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em;
           overflow-wrap: anywhere; }
   .fsub { font-size: 14px; color: var(--ink-2); margin-top: 2px; }
@@ -163,7 +174,7 @@
   @media (max-width: 1100px) {
     main { grid-template-columns: 1fr; }
     .figs { border-right: 0; }
-    aside { position: static; max-height: none; border-top: 1.5px solid var(--ink); }
+    aside { position: static; max-height: none; border-top: 1.5px solid var(--frame); }
     .controls { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
@@ -176,7 +187,17 @@
     table.rg td { white-space: nowrap; }
     table.rg .opt, table.rg td .crit { display: none; }
   }
+  .themebtn { margin-left: auto; font-size: 13px; padding: 3px 10px; border-width: 1px; }
 </style>
+<script>
+  // Control room (dark) by default; ?theme=light or the button switches to the report style.
+  (() => {
+    const q = new URLSearchParams(location.search).get('theme');
+    let t = q || localStorage.getItem('orbitrace-theme') || 'dark';
+    if (t !== 'light') t = 'dark';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 </head>
 <body>
 <header class="top">
@@ -189,6 +210,7 @@
   <div class="stat">Incidents <b id="incidents">0</b></div>
   <div class="stat">Monitor CPU <b id="dcpu">-</b></div>
   <div class="stat">Up <b id="uptime">-</b></div>
+  <button class="themebtn" id="themebtn" type="button" aria-label="Switch colour theme"></button>
 </header>
 
 <main>
@@ -202,9 +224,9 @@
       <canvas id="sched" aria-label="Live schedule: one lane per thread"></canvas>
       <p class="figfinding" id="figfinding"></p>
       <figcaption>
-        <span class="key"><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><defs><pattern id="hp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#111315" stroke-width="1.1"/></pattern></defs><rect x=".5" y=".5" width="13" height="9" fill="url(#hp)" stroke="#111315"/></svg>execution, height = share of each 2 ms slot</span>
-        <span class="key"><svg class="sw" viewBox="0 0 10 12" aria-hidden="true"><path d="M5 12V2M2 5l3-3 3 3" fill="none" stroke="#1f5fae" stroke-width="1.6"/></svg>release of attitude_ctl (every 10 ms)</span>
-        <span class="key"><svg class="sw" viewBox="0 0 10 12" aria-hidden="true"><path d="M5 0v10M2 7l3 3 3-3" fill="none" stroke="#c42b23" stroke-width="1.8"/></svg>missed deadline</span>
+        <span class="key"><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><defs><pattern id="hp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--ink)" stroke-width="1.1"/></pattern></defs><rect x=".5" y=".5" width="13" height="9" fill="url(#hp)" style="stroke:var(--ink)"/></svg>execution, height = share of each 2 ms slot</span>
+        <span class="key"><svg class="sw" viewBox="0 0 10 12" aria-hidden="true"><path d="M5 12V2M2 5l3-3 3 3" fill="none" style="stroke:var(--release)" stroke-width="1.6"/></svg>release of attitude_ctl (every 10 ms)</span>
+        <span class="key"><svg class="sw" viewBox="0 0 10 12" aria-hidden="true"><path d="M5 0v10M2 7l3 3 3-3" fill="none" style="stroke:var(--miss)" stroke-width="1.8"/></svg>missed deadline</span>
         Each lane is read from that thread's CPU-time clock (<code>ClockId(pid, tid)</code>). Lane labels show the
         thread's current priority, including boosts and sporadic budgets applied by Orbitrace. Freeze, or open a
         finding, to hold the figure on that finding with its wait chain drawn across the lanes.
@@ -296,8 +318,25 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const C = { ink: '#111315', ink2: '#4a5057', ink3: '#6b7178', rule: '#d9dcdf', rule2: '#eceef0',
-            rel: '#1f5fae', miss: '#c42b23', risk: '#9a5a00', ok: '#2c6a49' };
+// Canvas colours come from the theme tokens, so the figures switch with the page.
+let C = {};
+function alpha(hex, a) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+}
+function readTheme() {
+  const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue(k).trim();
+  C = { ink: v('--ink'), ink2: v('--ink-2'), ink3: v('--ink-3'), rule: v('--rule'), rule2: v('--rule-2'),
+        rel: v('--release'), miss: v('--miss'), risk: v('--risk'), ok: v('--ok'), paper: v('--paper'),
+        onMiss: v('--on-miss'), lane: v('--lane') };
+}
+readTheme();
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('orbitrace-theme', t);
+  readTheme();
+  $('themebtn').textContent = t === 'dark' ? 'Report style' : 'Control room';
+}
 const FONT = '"TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-serif';
 const font = (size, weight = 400) => `${weight} ${size}px ${FONT}`;
 const CAUSE = { cpu_hog: 'CPU hog', priority_inversion: 'Priority inversion', slow_server: 'Slow server',
@@ -421,7 +460,7 @@ function drawPass() {
     const s = startNext + k * d.period_s;
     const xa = x(s), xb = x(s + d.pass_s);
     if (xb < 0 || xa > W) continue;
-    g.fillStyle = 'rgba(31,95,174,0.18)'; g.fillRect(Math.max(0, xa), top, Math.min(W, xb) - Math.max(0, xa), h);
+    g.fillStyle = alpha(C.rel, 0.22); g.fillRect(Math.max(0, xa), top, Math.min(W, xb) - Math.max(0, xa), h);
     g.strokeStyle = C.rel; g.lineWidth = 1; g.strokeRect(Math.max(0, xa) + .5, top + .5, Math.min(W, xb) - Math.max(0, xa) - 1, h - 1);
   }
   g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x(0), top - 2); g.lineTo(x(0), top + h + 2); g.stroke();
@@ -463,9 +502,10 @@ function fit(c) {
   const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
   return [g, r.width, r.height];
 }
-let hatch = null;
+let hatch = null, hatchInk = null;
 function hatchFor(g) {
-  if (hatch) return hatch;
+  if (hatch && hatchInk === C.ink) return hatch;            // rebuilt when the theme changes
+  hatchInk = C.ink;
   const p = document.createElement('canvas'); p.width = p.height = 6;
   const q = p.getContext('2d'); q.strokeStyle = C.ink; q.lineWidth = 1.1;
   q.beginPath(); q.moveTo(-1, 7); q.lineTo(7, -1); q.moveTo(-1, 1); q.lineTo(1, -1); q.moveTo(5, 7); q.lineTo(7, 5); q.stroke();
@@ -509,7 +549,7 @@ function arrowHead(g, x, y, dir, size = 4) {
 function labelBox(g, text, x, y, color, W) {
   g.font = font(12.5, 600);
   const w = g.measureText(text).width + 10, xl = Math.min(x, W - 14 - w);
-  g.fillStyle = 'rgba(255,255,255,0.94)'; g.fillRect(xl, y - 10, w, 20);
+  g.fillStyle = alpha(C.paper, 0.94); g.fillRect(xl, y - 10, w, 20);
   g.fillStyle = color; g.textAlign = 'left'; g.fillText(text, xl + 5, y + 1);
 }
 
@@ -580,7 +620,7 @@ function drawSched() {
     };
     for (const sg of segs) { if (run.length && sg[0] > run[run.length - 1][1] + 0.75) flush(); run.push(sg); }
     flush();
-    g.strokeStyle = C.ink; g.lineWidth = 1;
+    g.strokeStyle = C.lane; g.lineWidth = 1;
     g.beginPath(); g.moveTo(L, base + .5); g.lineTo(W - R, base + .5); g.stroke();
 
     // releases (up-arrows) and missed deadlines (down-arrows) on attitude_ctl
@@ -617,7 +657,7 @@ function drawSched() {
     const label = `Finding ${w.incident}`, tw = g.measureText(label).width + 12;
     const xl = Math.min(xm + 4, W - R - tw);
     g.fillStyle = C.miss; g.fillRect(xl, T + 2, tw, 18);
-    g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(label, xl + 6, T + 11);
+    g.fillStyle = C.onMiss; g.textAlign = 'left'; g.fillText(label, xl + 6, T + 11);
   }
 
   // the open finding's wait chain, drawn lane to lane beside its rule
@@ -644,7 +684,7 @@ function drawSched() {
     // held on a moment older than the samples the page keeps
     const msg = [`This moment is older than the ${KEEP_MS / 1000} s of schedule samples the page keeps.`,
                  v ? `The full trace is in the black box, ${v.blackbox}.` : ''];
-    g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(L + 8, H / 2 - 30, W - L - R - 16, 52);
+    g.fillStyle = alpha(C.paper, 0.92); g.fillRect(L + 8, H / 2 - 30, W - L - R - 16, 52);
     g.fillStyle = C.ink2; g.textAlign = 'center'; g.font = font(13);
     msg.forEach((m, i) => g.fillText(m, (W + L) / 2, H / 2 - 12 + i * 20, W - L - R - 24));
   }
@@ -679,7 +719,7 @@ function drawResp() {
   g.textAlign = 'left'; g.fillStyle = C.miss; g.fillText('deadline', L + 6, y(D) - 8);
   g.fillStyle = C.risk; g.fillText('at risk, 70%', L + 6, y(D * .7) - 8);
   if (frozenAt !== null) {   // the span Figure 1 is showing
-    g.fillStyle = 'rgba(31,95,174,0.10)';
+    g.fillStyle = alpha(C.rel, 0.14);
     g.fillRect(Math.max(x(t1 - SCHED_MS), L), T, Math.max(2, x(t1) - x(t1 - SCHED_MS)), H - T - B);
   }
   let lastLbl = -1e9;
@@ -821,6 +861,8 @@ document.querySelectorAll('button.fault').forEach(b => b.onclick = async () => {
   $('injectlog').textContent = out.startsWith('inject') ? `Injected ${b.textContent.toLowerCase()} at ${new Date().toLocaleTimeString()}.` : out;
   setTimeout(() => document.querySelectorAll('button.fault').forEach(x => x.disabled = false), 3000);
 });
+$('themebtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+$('themebtn').textContent = document.documentElement.dataset.theme === 'dark' ? 'Report style' : 'Control room';
 // Containment is commanded like everything else on orbit: by telecommand, in a pass.
 $('advise').onclick = () => tcSend(tick && tick.mode === 'advise' ? 'contain' : 'advise');
 $('undo').onclick = () => tcSend('undo');
