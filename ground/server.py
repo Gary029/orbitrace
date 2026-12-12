@@ -216,7 +216,7 @@ def tc_downlink(p, rec, waited_s=0):
             if c["name"] in ("ping",) and c["status"] in ("sent", "accepted"):
                 c["status"] = "alive"
                 break
-    elif (svc, sub) == (9, 2) and "onboard_s" in rec:
+    elif (svc, sub) == (9, 2) and "onboard_s" in rec and not REPLAY:   # replay timing is not reception time
         # Time correlation: on-board time against ground time at generation, i.e. reception
         # minus the time the report waited in the on-board queue (sent with the packet; the
         # lab link adds well under a millisecond). The slope of the fit is the clock drift.

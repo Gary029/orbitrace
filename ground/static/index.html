@@ -187,7 +187,27 @@
     table.rg td { white-space: nowrap; }
     table.rg .opt, table.rg td .crit { display: none; }
   }
-  .themebtn { margin-left: auto; font-size: 13px; padding: 3px 10px; border-width: 1px; }
+  .themebtn, .topbtn { font-size: 13px; padding: 3px 10px; border-width: 1px; }
+  .themebtn { margin-left: auto; }
+  .topbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  /* Master alarm: steady (nothing loops), red for warnings, amber for cautions only. */
+  #master { font-size: 13px; padding: 3px 10px; border-width: 1.5px; }
+  #master.idle { color: var(--ink-3); border-color: var(--rule); }
+  #master.caution { color: var(--paper); background: var(--risk); border-color: var(--risk); }
+  #master.warning { color: var(--on-miss); background: var(--miss); border-color: var(--miss); }
+  .alarms { border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 4px; font-size: 13px; }
+  .alarms h2 { margin: 0 0 6px; }
+  .alarms .rate { color: var(--ink-2); margin: 8px 0 6px; }
+  .alarmbtns { gap: 6px; }
+  .alarms .rate b { color: var(--ink); font-weight: 600; }
+  .alarms table { border-collapse: collapse; width: 100%; }
+  .alarms td { padding: 2px 10px 2px 0; vertical-align: middle; }
+  .alarms td.n { text-align: right; font-weight: 600; width: 2.5em; }
+  .alarms td.sh { color: var(--ink-3); }
+  .alarms button { font-size: 12px; padding: 1px 7px; border-width: 1px; }
+  .unack { display: inline-block; font-size: 12px; font-weight: 600; margin-left: 8px; padding: 0 6px; border: 1px solid currentColor; }
+  .unack.warning { color: var(--miss); } .unack.caution { color: var(--risk); }
+  .finding .ackbtn { margin-left: 8px; font-size: 12.5px; padding: 3px 9px; border-width: 1px; }
 </style>
 <script>
   // Control room (dark) by default; ?theme=light or the button switches to the report style.
@@ -210,7 +230,8 @@
   <div class="stat">Incidents <b id="incidents">0</b></div>
   <div class="stat">Monitor CPU <b id="dcpu">-</b></div>
   <div class="stat">Up <b id="uptime">-</b></div>
-  <button class="themebtn" id="themebtn" type="button" aria-label="Switch colour theme"></button>
+  <button class="themebtn" id="master" type="button" title="Acknowledge all alarms">No alarms</button>
+  <button class="topbtn" id="themebtn" type="button" aria-label="Switch colour theme"></button>
 </header>
 
 <main>
@@ -305,6 +326,16 @@
   </section>
 
   <aside>
+    <section class="alarms" aria-label="Alarms">
+      <h2>Alarms</h2>
+      <div class="row alarmbtns">
+        <button class="topbtn" id="soundbtn" type="button" aria-pressed="false" title="Tones for new alarms">Sound off</button>
+        <button class="topbtn" id="voicebtn" type="button" aria-pressed="false" title="Speak each new alarm">Voice off</button>
+        <button class="topbtn" id="notifybtn" type="button" aria-pressed="false" title="Desktop notification when this tab is in the background">Desktop alerts off</button>
+      </div>
+      <p class="rate" id="alarmrate">No alarms yet.</p>
+      <table id="alarmtab"></table>
+    </section>
     <section class="link-panel" aria-label="Space link">
       <h2>Space link</h2>
       <canvas id="pass" aria-label="Ground passes"></canvas>
@@ -825,13 +856,13 @@ function findingHtml(v) {
   const enter = !arrived.has(v.incident) && v === verdicts[verdicts.length - 1];
   return `<div class="finding${enter ? ' enter' : ''}">
     <div class="fwho">${esc(who)}</div>
-    <div class="fsub">Finding ${v.incident} · ${CAUSE[v.cause] || esc(v.cause)} · <b>${esc(v.late_task)} late ${v.late_ms.toFixed(1)} ms</b></div>
+    <div class="fsub">Finding ${v.incident} · ${CAUSE[v.cause] || esc(v.cause)} · <b>${esc(v.late_task)} late ${v.late_ms.toFixed(1)} ms</b>${alarmTag(v)}</div>
     <p class="cause">Probable cause: ${esc(sentence(v))}</p>
     <ol>${(v.chain || []).map(c => `<li>${esc(c)}</li>`).join('')}</ol>
     <div class="act ${acted ? '' : 'adv'}">${acted ? 'Action: ' : 'No action: '}${esc(v.action)}</div>
     <div class="meta">${v.sat_mode ? `Mission mode ${esc(v.sat_mode)}. ` : ''}Verdict ${v.blame_ms.toFixed(0)} ms after the risk was raised, ${v.agree} of ${v.samples} samples agree. Trigger: ${esc(v.reason)}. Black box: ${esc(v.blackbox)}.</div>
     ${dlHtml(v.incident)}
-    <button class="show" type="button" data-inc="${v.incident}">Show in Figure 1</button>
+    <button class="show" type="button" data-inc="${v.incident}">Show in Figure 1</button>${alarmAckBtn(v)}
     ${r ? `<div class="report"><div class="src">Incident report, ${esc(r.source)}</div>
       <div>${esc(r.summary)}</div><div class="fix"><b>Suggested fix:</b> ${esc(r.suggested_fix)}</div>
       ${r.agrees_with_orbitrace === false ? '<div class="warn">The report disagrees with the on-board verdict.</div>' : ''}</div>`
@@ -877,6 +908,7 @@ function renderFeedInner() {
     `<details class="old"${v === open && v !== vs[0] ? ' open' : ''}><summary><b>${v.incident}</b><span>${CAUSE[v.cause] || esc(v.cause)}: ${esc(v.cause === 'self_drift' ? v.late_task : v.culprit || 'not determined')}</span></summary>${findingHtml(v)}</details>`).join('') +
     (hidden > 0 ? `<p class="more">${hidden} earlier finding${hidden > 1 ? 's' : ''} in verdicts.jsonl on the target and at /api/state.</p>` : '');
   $('feed').querySelectorAll('button.show').forEach(b => b.onclick = () => showFinding(+b.dataset.inc));
+  $('feed').querySelectorAll('button.ackbtn').forEach(b => b.onclick = () => ackAlarm(b.dataset.key));
 }
 
 // The moment the figures show. Freezing, opening a finding or resuming slides there over
@@ -923,6 +955,118 @@ document.querySelectorAll('button.fault').forEach(b => b.onclick = async () => {
   $('injectlog').textContent = out.startsWith('inject') ? `Injected ${b.textContent.toLowerCase()} at ${new Date().toLocaleTimeString()}.` : out;
   setTimeout(() => document.querySelectorAll('button.fault').forEach(x => x.disabled = false), 3000);
 });
+// ---------------------------------------------------------------- alarms (caution and warning)
+// As in a control centre: a finding whose task MISSED its deadline is a warning (red); one only
+// at risk is a caution (amber); an escalation to safe mode is a warning. A platform stall is
+// advisory: listed, never sounded. Acknowledging silences the alarm (the Shuttle's master alarm
+// pattern); the finding itself stays in the feed. Shelving a cause (ISA-18.2) silences new alarms
+// of that cause for 10 minutes; what the satellite does about it is set by telecommand, not here.
+const alarms = new Map();                 // key -> { key, sev, cause, text, t, ack, shelved }
+const shelf = {};                         // cause -> shelved until (Date.now() ms)
+let soundOn = false, voiceOn = false, notifyOn = false, actx = null;
+const SPOKEN = { attitude_ctl: 'attitude control', nav_filter: 'nav filter', bus_server: 'bus server',
+                 ai_preproc: 'A I pre-processor', ai_detector: 'A I detector', hk_logger: 'housekeeping logger',
+                 mem_scrub: 'memory scrubber' };
+const spoken = n => SPOKEN[n] || String(n || '').replace(/_/g, ' ');
+const sevOf = v => v.cause === 'platform_stall' ? 'advisory' : v.late_ms > v.deadline_ms ? 'warning' : 'caution';
+const alarmKey = v => `f${v.incident}:${v.detect_ns}`;
+function raiseAlarm(v) {
+  const sev = sevOf(v), shelved = (shelf[v.cause] || 0) > Date.now();
+  const act = (v.action.match(/^(restarted|capped|boosted|reordered)/) || [])[1];
+  const text = `Finding ${v.incident}, ${sev}. ${spoken(v.late_task)} late, ${(CAUSE[v.cause] || v.cause).toLowerCase()}` +
+    `${v.culprit && v.culprit !== v.late_task ? `, culprit ${spoken(v.culprit)}` : ''}${act ? `, ${act}` : ''}.`;
+  alarms.set(alarmKey(v), { key: alarmKey(v), sev, cause: v.cause, text, t: Date.now(), ack: sev === 'advisory' || shelved, shelved });
+  if (sev !== 'advisory' && !shelved) annunciate(sev, text, alarmKey(v));
+  renderAlarms();
+}
+function raiseEscalation(e) {
+  const key = `e${e.incident}:${e.t_ns}`, text = `Escalation, warning. Safe mode ${e.requested ? 'requested' : 'advised'}, incident ${e.incident}.`;
+  alarms.set(key, { key, sev: 'warning', cause: 'escalation', text, t: Date.now(), ack: false, shelved: false });
+  annunciate('warning', text, key);
+  renderAlarms();
+}
+function tone(sev) {
+  if (!soundOn || !actx) return;
+  // caution: two mid beeps; warning: three high beeps. Short, sine, no siren.
+  const n = sev === 'warning' ? 3 : 2, f = sev === 'warning' ? 880 : 620, t0 = actx.currentTime + 0.02;
+  for (let i = 0; i < n; i++) {
+    const o = actx.createOscillator(), gn = actx.createGain(), s = t0 + i * 0.18;
+    o.type = 'sine'; o.frequency.value = f;
+    gn.gain.setValueAtTime(0, s); gn.gain.linearRampToValueAtTime(0.18, s + 0.01); gn.gain.linearRampToValueAtTime(0, s + 0.12);
+    o.connect(gn).connect(actx.destination); o.start(s); o.stop(s + 0.14);
+  }
+}
+function annunciate(sev, text, key) {
+  tone(sev);
+  if (voiceOn && 'speechSynthesis' in window) {
+    if (speechSynthesis.pending) speechSynthesis.cancel();       // never a backlog of old alarms
+    const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u);
+  }
+  if (notifyOn && document.hidden && 'Notification' in window && Notification.permission === 'granted')
+    new Notification(`Orbitrace ${sev}`, { body: text, tag: key });
+}
+// an unacknowledged warning keeps sounding every 8 s until acknowledged
+setInterval(() => { if ([...alarms.values()].some(a => !a.ack && a.sev === 'warning')) tone('warning'); }, 8000);
+function ackAlarm(key) { const a = alarms.get(key); if (a) a.ack = true; renderAlarms(); renderFeed(); }
+function ackAll() { for (const a of alarms.values()) a.ack = true; if ('speechSynthesis' in window) speechSynthesis.cancel(); renderAlarms(); renderFeed(); }
+function alarmTag(v) {
+  const a = alarms.get(alarmKey(v));
+  if (!a) return '';
+  if (a.shelved) return '<span class="unack">shelved</span>';
+  return a.ack ? '' : `<span class="unack ${a.sev}">unacknowledged</span>`;
+}
+function alarmAckBtn(v) {
+  const a = alarms.get(alarmKey(v));
+  return a && !a.ack ? `<button class="ackbtn" type="button" data-key="${a.key}">Acknowledge</button>` : '';
+}
+function renderAlarms() {
+  const all = [...alarms.values()], open = all.filter(a => !a.ack);
+  const w = open.filter(a => a.sev === 'warning').length, c = open.filter(a => a.sev === 'caution').length;
+  const m = $('master');
+  m.className = 'themebtn ' + (w ? 'warning' : c ? 'caution' : 'idle');
+  m.textContent = w || c ? `Master alarm: ${[w ? `${w} warning${w > 1 ? 's' : ''}` : '', c ? `${c} caution${c > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')} · Acknowledge`
+                         : 'No alarms';
+  const hour = all.filter(a => Date.now() - a.t < 3600000);
+  $('alarmrate').innerHTML = all.length
+    ? `<b>${hour.length}</b> alarm${hour.length === 1 ? '' : 's'} in the last hour, <b>${open.length}</b> unacknowledged.`
+    : 'No alarms yet. New findings sound and speak here once Sound or Voice is on.';
+  const causes = [...new Set(all.map(a => a.cause))];
+  $('alarmtab').innerHTML = causes.map(cs => {
+    const n = hour.filter(a => a.cause === cs).length, until = shelf[cs] || 0, on = until > Date.now();
+    const label = cs === 'escalation' ? 'Escalation to safe mode' : (CAUSE[cs] || cs);
+    return `<tr><td class="n">${n}</td><td>${esc(label)}</td>` +
+      (on ? `<td class="sh">shelved, ${Math.ceil((until - Date.now()) / 60000)} min left</td><td><button type="button" data-unshelve="${cs}">Unshelve</button></td>`
+          : `<td></td><td><button type="button" data-shelve="${cs}">Shelve 10 min</button></td>`) + '</tr>';
+  }).join('');
+}
+$('alarmtab').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.shelve) shelf[b.dataset.shelve] = Date.now() + 600000;
+  if (b.dataset.unshelve) delete shelf[b.dataset.unshelve];
+  renderAlarms();
+};
+setInterval(renderAlarms, 30000);            // shelf countdowns and the hourly rate
+$('master').onclick = ackAll;
+function toggleBtn(id, on, label) { $(id).setAttribute('aria-pressed', on); $(id).textContent = `${label} ${on ? 'on' : 'off'}`; }
+$('soundbtn').onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn && !actx) actx = new (window.AudioContext || window.webkitAudioContext)();   // needs this click
+  if (soundOn) { actx.resume(); tone('caution'); }
+  toggleBtn('soundbtn', soundOn, 'Sound');
+};
+$('voicebtn').onclick = () => {
+  voiceOn = !voiceOn && 'speechSynthesis' in window;
+  if (voiceOn) speechSynthesis.speak(new SpeechSynthesisUtterance('Voice alerts on.'));
+  toggleBtn('voicebtn', voiceOn, 'Voice');
+};
+$('notifybtn').onclick = async () => {
+  if (!('Notification' in window)) return;
+  if (!notifyOn && Notification.permission !== 'granted') await Notification.requestPermission();
+  notifyOn = !notifyOn && Notification.permission === 'granted';
+  toggleBtn('notifybtn', notifyOn, 'Desktop alerts');
+};
+renderAlarms();
+
 $('themebtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 $('themebtn').textContent = document.documentElement.dataset.theme === 'dark' ? 'Report style' : 'Control room';
 // Containment is commanded like everything else on orbit: by telecommand, in a pass.
@@ -983,10 +1127,11 @@ function linkState() {
     : `lost ${Math.round(age)} s ago`;
 }
 
-function addVerdict(m) {
+function addVerdict(m, live) {
   if (verdicts.some(v => v.incident === m.incident && v.detect_ns === m.detect_ns)) return;
   m._rx = nowMs;
   verdicts.push(m);
+  if (live) raiseAlarm(m);
   openInc = m.incident;
   renderFeed();
 }
@@ -1012,9 +1157,9 @@ async function init() {
       verdicts = []; reports = {}; spans = []; lanes.clear(); openInc = null; setFrozen(null);
       escalations = []; downlinked.clear(); arrived.clear(); ctxPts = [];
       $('feed').innerHTML = '<div class="empty">orbitraced restarted. No findings yet.</div>';
-    } else if (m.type === 'verdict') addVerdict(m);
+    } else if (m.type === 'verdict') addVerdict(m, true);
     else if (m.type === 'report') { reports[m.incident] = m.report; renderFeed(); }
-    else if (m.type === 'escalation') { escalations.push(m); renderFeed(); }
+    else if (m.type === 'escalation') { escalations.push(m); raiseEscalation(m); renderFeed(); }
     else if (m.type === 'downlink') { noteDownlink(m); renderFeed(); linkEvent('down'); }
     else if (m.type === 'tc') {
       // a command that just left the ground goes up the link in Figure 3

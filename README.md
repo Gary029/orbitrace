@@ -65,7 +65,9 @@ Category: **Developer Tooling & Host Tools** (QNX Global Hackathon 2026).
 
 ### Try it without QNX (2 minutes)
 
-A recorded 6-minute session (30 blind faults, containment on) plays into the real dashboard.
+A recorded 6.6-minute session from the current build (blind campaign seed 20261231: 30 faults
+across all seven types including radiation upsets, containment on, 30/30 diagnosed) plays into
+the real dashboard, with the alarms, eclipse and space-link packets.
 Needs only Python 3:
 
 ```sh
@@ -148,6 +150,7 @@ own 100 ms deadline: Orbitrace reported nothing. Arguably right, but it is a mis
 
 | Seed | Build | Correct | False alarms | Report |
 | --- | --- | --- | --- | --- |
+| 20261231 | current build, recorded as the replay session; all seven faults, containment on, 0 watchdog resets | 30 / 30 | 0 | [campaign-20261231.md](docs/results/campaign-20261231.md) |
 | 20261230 | radiation upsets, telecommands, eclipse; all seven faults, containment on, 0 watchdog resets | 27 / 30 | 0 | [campaign-20261230.md](docs/results/campaign-20261230.md) |
 | 20261213 (rerun) | with the three CBMC fixes; containment on, 0 watchdog resets, 0 escalations. Both misses are nav-search faults injected while an earlier reorder of `nav_filter` was still in force (0 deadline misses in their windows) | 28 / 30 | 0 | [campaign-20261213-fixed.md](docs/results/campaign-20261213-fixed.md) |
 | 20261222 | final + CCSDS packets, pass summary, worst-case estimate; containment on | 26 / 30 | 1 | [campaign-20261222-contain.md](docs/results/campaign-20261222-contain.md) |
@@ -198,7 +201,7 @@ Answer keys, verdicts, escalations and reports for every seed are in `docs/resul
 
 ### The ground station
 
-![Ground station held on a "star tracker lost" finding: nav_filter, a 10 Hz task ranked above the 100 Hz attitude loop, ran ahead of it; Orbitrace reordered it below attitude_ctl. Table 1 lists the rate groups; the space link shows the finding waiting on board for the next pass](docs/dashboard.png)
+![Ground station (control-room theme, replay of the recorded session) held on an AI-spike finding: ai_preproc, a priority-52 payload thread, used 40% of the window ahead of the 100 Hz attitude loop; Orbitrace capped it to a 1 ms / 10 ms sporadic budget. Figure 2 shows the mission-mode strip, eclipse shading, the normal band and the predicted 1-in-10^9 worst case; the side column has the alarms, the space link with the pass summary, and the finding](docs/dashboard.png)
 
 ![Figure 3, mission view: Landsat 8 on its real orbit over a real Earth, with the day side lit by the real Sun, and its pointing](docs/mission-view.png)
 
@@ -210,6 +213,15 @@ Freeze, or "Show in Figure 1" on a finding, holds the last 250 ms around the mom
 and draws that finding's wait chain lane to lane. Each finding leads with the culprit, then the
 wait chain, the action taken, and an incident report. The page loads nothing from the network;
 its typeface, TeX Gyre Heros (GUST Font License), is served by the ground station itself.
+
+Alarms work as in a control centre: a finding whose task missed its deadline is a **warning**,
+one only at risk a **caution**, an escalation to safe mode a warning. The master alarm in the top
+bar counts what is unacknowledged and acknowledging silences it (the Shuttle's master-alarm
+pattern) while the finding stays in the feed. Optional tones, a spoken line per alarm ("Finding
+12, warning. attitude control late, priority inversion, culprit housekeeping logger, boosted"),
+desktop notifications when the tab is in the background, shelving a cause for 10 minutes
+(ISA-18.2), and the alarm rate per hour. The page opens in a dark **control-room** theme; the
+original ink-on-paper **report style** is one click away (`?theme=light`).
 
 ## How it works
 

@@ -851,3 +851,30 @@ simple slicing removed 1350 assignments
 Generated 127 VCC(s), 101 remaining after simplification
 Passing problem to propositional reduction
 converting SSA
+Running propositional reduction
+Post-processing
+Solving with MiniSAT 2.2.1 with simplifier
+5144105 variables, 16588159 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime decision procedure: 392.99s
+
+** Results:
+model.c function m_push
+[m_push.assertion.1] line 69 model: event log large enough for the bound: SUCCESS
+
+model.c function pthread_mutex_lock
+[pthread_mutex_lock.assertion.1] line 163 model: mutex not already held (no self-deadlock): SUCCESS
+
+model.c function pthread_mutex_unlock
+[pthread_mutex_unlock.assertion.1] line 169 model: unlock of a held mutex: SUCCESS
+
+p1_critical.c function main
+[main.unwind.1] line 39 unwinding assertion loop 1: SUCCESS
+[main.assertion.1] line 42 P1a: a critical task's process is killed only to restart that stuck task itself: SUCCESS
+[main.assertion.2] line 45 P1b: only the rate-monotonic reorder touches a critical thread: SUCCESS
+[main.assertion.3] line 47 P1b: no SCHED_SPORADIC budget on a critical thread: SUCCESS
+[main.assertion.4] line 49 P1c: reorder keeps the critical thread's policy: SUCCESS
+[main.assertion.5] line 50 P1d: reorder strictly lowers the critical thread's priority: SUCCESS
+
+** 0 of 9 failed (1 iterations)
+VERIFICATION SUCCESSFUL
