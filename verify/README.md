@@ -73,20 +73,21 @@ within the bound; a too-small `--unwind` fails visibly (checked: `--unwind 3` fa
 ## Properties and results
 
 The results and times below come from one sequential `run.sh` run on the fixed code
-(wall-clock, on a 16-core machine; about 62 minutes in total). Every result matched the
+(wall-clock, on a 16-core machine; about 107 minutes in total). Every result matched the
 expected column.
 
 | Proof | Harness / flags | Bound | Result | Time | First run (before the fixes) |
 |---|---|---|---|---|---|
-| P1-raw | `p1_critical.c` | K=1 call from an arbitrary action table (inductive) | PASS | 108 s | FAIL (P1d) |
-| P1-blame | `-DM_BLAME_CONTRACT` | same | PASS | 110 s | FAIL (P1d) |
-| P1-fresh | `-DM_BLAME_CONTRACT -DM_BLAME_FRESH` | same | PASS | 110 s | PASS |
-| P2 | `p2_advise.c` + memory checks | K=4 from an arbitrary table | PASS | 8 s | PASS |
-| P3 | `p3_tables.c` + `--bounds-check --pointer-check --signed-overflow-check --div-by-zero-check` | 1 step of any kind from an arbitrary table (inductive) | PASS | 541 s | PASS |
-| P4-call | `p4_undo.c` + memory checks | K=3 from an empty table, then `undo_all` | PASS | 2276 s | PASS |
-| P4-state | `-DM_RESTORE_OK -DK=2` | K=2 from an empty table, then `undo_all` | PASS | 547 s | FAIL (P4c) |
-| P5 | `p5_escalate.c` + memory checks | K=4 calls | PASS | 9 s | FAIL |
-| P5-clock>0 | `-DM_CLOCK_POSITIVE` | K=4 calls | PASS | 8 s | PASS |
+| P1-raw | `p1_critical.c` | K=1 call from an arbitrary action table (inductive) | PASS | 432 s | FAIL (P1d) |
+| P1-blame | `-DM_BLAME_CONTRACT` | same | PASS | 421 s | FAIL (P1d) |
+| P1-fresh | `-DM_BLAME_CONTRACT -DM_BLAME_FRESH` | same | PASS | 527 s | PASS |
+| P2 | `p2_advise.c` + memory checks | K=4 from an arbitrary table | PASS | 332 s | PASS |
+| P3 | `p3_tables.c` + `--bounds-check --pointer-check --signed-overflow-check --div-by-zero-check` | 1 step of any kind from an arbitrary table (inductive) | PASS | 1087 s | PASS |
+| P4-call | `p4_undo.c` + memory checks | K=3 from an empty table, then `undo_all` | PASS | 2616 s | PASS |
+| P4-state | `-DM_RESTORE_OK -DK=2` | K=2 from an empty table, then `undo_all` | PASS | 759 s | FAIL (P4c) |
+| P5 | `p5_escalate.c` + memory checks | K=4 calls | PASS | 10 s | FAIL |
+| P5-clock>0 | `-DM_CLOCK_POSITIVE` | K=4 calls | PASS | 11 s | PASS |
+| P6 | `p6_eventaction.c` | K=1 call from an arbitrary table and event-action table (inductive) | PASS | 218 s | (new) |
 
 In every run, the model's own checks (mutex not double-locked, event log large enough) and
 the memset preconditions also hold.
@@ -102,7 +103,10 @@ in 50 min. The harness
 logs every SchedSet and kill that `actuate()` makes on a thread whose pid belongs to a
 registered-critical task, and checks:
 
-* **P1a: holds.** A critical task's process is never killed.
+* **P1a: holds.** A critical task's process is killed only to restart that same task when it
+  is stuck mid-job (verdict cause `hung` or `runaway`, culprit pid equal to the late task's
+  pid). That self-restart, added for radiation upsets, is the one kill a critical task can
+  receive; a critical task is never killed to make room for another task.
 * **P1b: holds.** The only SchedSet on a critical thread comes from the rate-monotonic
   reorder (`cause == CAUSE_CPU_HOG && rm_fix`). A critical thread is never given a 1 ms /
   10 ms SCHED_SPORADIC budget and never gets the SCHED_FIFO priority-inheritance boost.
@@ -215,6 +219,14 @@ both have passed the gap check. It now does the check and the update under its o
 The single-threaded model cannot prove the race is gone; it shows only that the lock is
 always released.
 
+### P6: a response the ground disabled is not taken (`p6_eventaction.c`): PASS
+
+The ground can disable the automatic response to each cause with PUS TC[19,5] (ST[19]
+event-action). The harness starts from arbitrary action tables and an arbitrary event-action
+table and makes one `actuate()` call with any verdict. If the response to that verdict's cause
+is disabled, `actuate()` makes no SchedSet and no kill; it only reports "advise only". K=1 from
+an arbitrary table covers every call of any sequence.
+
 ## Not verified
 
 * Concurrency: all threads, locks and atomics are modelled single-threaded.
@@ -234,7 +246,7 @@ always released.
   `signal.h`, `errno.h`, `time.h`, `sys/types.h`, `unistd.h`).
 * `model.c`: the stub bodies, the system model and call log, the harness helpers, and the
   `#include` of the real `actuate.c`.
-* `p1_critical.c` … `p5_escalate.c`: one harness per property.
+* `p1_critical.c` … `p6_eventaction.c`: one harness per property.
 * `run.sh`: runs every proof and prints a table of PASS/FAIL against the expected result.
 * `results/`: the CBMC logs of the last `run.sh` run, with full counterexample traces
   available by rerunning a proof with `--trace --property <id>`.

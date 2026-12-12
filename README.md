@@ -50,7 +50,7 @@ It also runs next to **NASA's core Flight System (cFS)** on QNX 8.0, watching it
 through cFE's own performance markers ([integrations/cfs](integrations/cfs/README.md)),
 estimates each task's **probabilistic worst-case response** live (extreme value theory),
 has its containment logic **checked with the CBMC model checker** (critical tasks are never
-throttled, every action is undone, safe mode is never requested twice in 20 s), and the ground station speaks **MCP** (so Claude can answer "why did attitude_ctl miss its
+throttled, a response the ground disabled is never taken, every action is undone, safe mode is never requested twice in 20 s), and the ground station speaks **MCP** (so Claude can answer "why did attitude_ctl miss its
 deadlines?") and **OpenTelemetry** (Grafana, Jaeger, any OTLP collector).
 
 **Beyond satellites.** Nothing in the daemon is satellite-specific: it needs two calls per job
@@ -362,14 +362,14 @@ inject faults or change containment: a person stays in charge of the target.
   collector.
 - **Formal verification with CBMC** ([`verify/`](verify/README.md)): the real, unmodified
   `daemon/actuate.c` is compiled against models of the QNX calls and checked by bounded model
-  checking. Proven within the stated bounds: a critical task is never killed, throttled or
-  boosted, and a rate-monotonic reorder only ever lowers it; advise-only mode changes nothing;
+  checking. Proven within the stated bounds: a critical task is never throttled or boosted, and is
+  killed only to restart that same task when an upset leaves it hung or runaway, and a rate-monotonic reorder only ever lowers it; advise-only mode changes nothing;
   the action tables are memory-safe after any history; every action is undone with the
   thread's original policy, priority and sporadic budget; safe mode is requested at most once
-  per 20 s. The first run found three real gaps (a reorder that could *raise* a critical
+  per 20 s; a response the ground disabled with PUS ST[19] is never taken. The first run found three real gaps (a reorder that could *raise* a critical
   thread whose priority had dropped since blame's snapshot, a sporadic budget lost on undo, and
-  a rate limit that ignored an escalation at clock 0); all three are fixed and all nine proofs
-  now pass (`bash verify/run.sh`, about an hour).
+  a rate limit that ignored an escalation at clock 0); all three are fixed and all ten proofs
+  now pass (`bash verify/run.sh`, under two hours).
 
 **AI incident reports** use Claude Opus 5.5 through the Anthropic Python SDK
 (`pip install anthropic`, then `ant auth login` or `ANTHROPIC_API_KEY`). Without credentials
