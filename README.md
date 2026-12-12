@@ -19,8 +19,9 @@ Orbitrace runs **on the QNX target** and makes that diagnosis while the system k
    lock holder → starved by whichever thread used the CPU. The verdict names the real culprit.
 3. **Contain**: the smallest action on the culprit only: a `SCHED_SPORADIC` CPU budget for a
    hog, a priority boost for a starved lock holder, a supervised restart for a stuck server,
-   or a rate-monotonic reorder when a slow rate group outranks a fast one. Every action is
-   logged and undone automatically. No reboot.
+   a rate-monotonic reorder when a slow rate group outranks a fast one, or a restart of a
+   task stuck mid-job (**hung** or **runaway**, the way a radiation upset leaves one). Every
+   action is logged and undone automatically. No reboot.
 4. **Escalate**: each action is followed up. If the protected task keeps missing deadlines,
    or the hardware watchdog is about to expire, Orbitrace asks the mission's mode manager for
    **safe mode**, the way a cFS Health & Safety app would; the mode manager decides.
@@ -30,15 +31,20 @@ Orbitrace runs **on the QNX target** and makes that diagnosis while the system k
    wait on board in a severity-ranked queue and go down within the pass's byte budget, as
    **CCSDS Space Packets with ECSS PUS-C telemetry** (events TM[5,x], a pass summary as
    housekeeping TM[3,25], CRC-16 checked on the ground). Each pass opens with an on-board
-   **summary** of everything since the last one.
+   **summary** of everything since the last one. The ground commands it back the same way:
+   **CCSDS telecommands**, held until a pass, checked on board and answered with PUS service 1
+   verification reports; containment is a PUS service 19 **event-action table** the ground can
+   switch per cause.
 7. **Ground station + AI analyst**: a live dashboard, and Claude turning each verdict into a
    plain-English incident report with a suggested fix, on the ground, never in the flight path.
 
 It understands how satellite flight software is actually organised: **rate groups** (100 Hz
 control, 10 Hz navigation, 1 Hz housekeeping, background scrubbing), **mission modes** (safe,
 nominal, imaging, downlink) with a separate timing baseline per mode so a mode change is not
-mistaken for a fault, a **hardware watchdog**, and **platform stalls** (when the whole processor
-loses time, no flight task is blamed).
+mistaken for a fault, a **hardware watchdog**, **eclipse** (on battery the payload is off and
+the processor slows down to save power: one more baseline per mode, not a fault), **radiation
+upsets** that corrupt a task's state, and **platform stalls** (when the whole processor loses
+time, no flight task is blamed).
 
 It also runs next to **NASA's core Flight System (cFS)** on QNX 8.0, watching its apps
 through cFE's own performance markers ([integrations/cfs](integrations/cfs/README.md)),
@@ -46,6 +52,14 @@ estimates each task's **probabilistic worst-case response** live (extreme value 
 has its containment logic **checked with the CBMC model checker** (critical tasks are never
 throttled, every action is undone, safe mode is never requested twice in 20 s), and the ground station speaks **MCP** (so Claude can answer "why did attitude_ctl miss its
 deadlines?") and **OpenTelemetry** (Grafana, Jaeger, any OTLP collector).
+
+**Beyond satellites.** Nothing in the daemon is satellite-specific: it needs two calls per job
+from each periodic task and the QNX kernel interfaces. The same wait-chain blame and
+containment apply to any QNX system with deadlines: an ADAS perception pipeline whose camera
+server stalls, a surgical robot's control loop starved by a logging thread, a PLC scan cycle
+behind a lock held by a diagnostics task. QNX is what makes it possible live: per-thread CPU
+clocks, message passing whose blocked state names the server, `SCHED_SPORADIC` budgets that
+contain a thread without killing it, and a scheduler whose priorities mean exactly what they say.
 
 Category: **Developer Tooling & Host Tools** (QNX Global Hackathon 2026).
 
@@ -89,6 +103,22 @@ watchdog reset killed `hk_logger` while it held the shared lock and, unlike a re
 left the lock locked, so resets looped (216 of them). The reset now re-creates the lock as a
 reboot would; the corrected run is the one above.
 
+**Radiation upsets: 11 of 11 diagnosed and restarted, live, with no watchdog reset.** Seed
+20261230 ran 30 blind faults drawn from all seven types, with eclipse cycling on the orbit:
+27/30 correct, 0 false alarms, 0 watchdog resets, 0 escalations
+([campaign-20261230.md](docs/results/campaign-20261230.md)).
+
+| Fault injected | Correct verdict | Runs correct | Fault start to verdict, median / worst |
+| --- | --- | --- | --- |
+| Radiation upset, hang (`nav_filter` waits for a frame that never comes) | hung: `nav_filter`, restarted | 5 / 5 | 198 / 211 ms |
+| Radiation upset, runaway (`nav_filter`'s job never ends, at prio 55) | runaway: `nav_filter`, restarted (after the reorder protected `attitude_ctl`) | 6 / 6 | 262 / 303 ms |
+
+The three misses were star tracker losses with no harm to find: 0 deadline misses in their
+windows, because an earlier reorder of `nav_filter` was still in force (one of them was
+reported as a platform stall instead of nothing). The star tracker runs that were caught came
+in through `nav_filter`'s own CPU time (self drift) at about 0.6 s, before `attitude_ctl`'s
+investigation named it a CPU hog: the same culprit, later than the 0.1 s seen in other seeds.
+
 **Blind diagnosis: 58 of 60 correct with 0 false alarms** over seeds 20261220-21 (about 12
 minutes of fault-free running), with all five faults and the mission timeline cycling through
 nominal, imaging and downlink modes; the latest build, with the downlink packets and the
@@ -118,6 +148,7 @@ own 100 ms deadline: Orbitrace reported nothing. Arguably right, but it is a mis
 
 | Seed | Build | Correct | False alarms | Report |
 | --- | --- | --- | --- | --- |
+| 20261230 | radiation upsets, telecommands, eclipse; all seven faults, containment on, 0 watchdog resets | 27 / 30 | 0 | [campaign-20261230.md](docs/results/campaign-20261230.md) |
 | 20261213 (rerun) | with the three CBMC fixes; containment on, 0 watchdog resets, 0 escalations. Both misses are nav-search faults injected while an earlier reorder of `nav_filter` was still in force (0 deadline misses in their windows) | 28 / 30 | 0 | [campaign-20261213-fixed.md](docs/results/campaign-20261213-fixed.md) |
 | 20261222 | final + CCSDS packets, pass summary, worst-case estimate; containment on | 26 / 30 | 1 | [campaign-20261222-contain.md](docs/results/campaign-20261222-contain.md) |
 | 20261222 | same, advise only | 29 / 30 | 0 | [campaign-20261222-advise.md](docs/results/campaign-20261222-advise.md) |
@@ -287,6 +318,26 @@ inject faults or change containment: a person stays in charge of the target.
   with CUC time, CRC-16-CCITT checked on the ground. Findings are TM[5,2] (at risk) or TM[5,3]
   (missed), escalations TM[5,4], the pass summary TM[3,25]. Event data rides as compact JSON
   after the event or structure ID instead of a mission database's binary encoding.
+- **Telecommands, PUS-C** ([`daemon/telecmd.c`](daemon/telecmd.c), `ccsds.encode_tc`): CCSDS TC
+  packets (APID 200, PUS-C TC header with acknowledgement flags, CRC-16) wait in a ground
+  command stack until the satellite is in a pass. On board each is checked (length, CRC, APID,
+  service) and answered with ST[1] reports: TM[1,1] accepted, TM[1,3] started, TM[1,7]
+  completed, or TM[1,2]/TM[1,8] with a failure code (the dashboard's "corrupted command" shows
+  a CRC rejection). Supported: TC[17,1] are-you-alive, TC[19,4]/[19,5] enable/disable one
+  event-action (the response to one cause), TC[19,6] status report TM[19,7], TC[19,8]/[19,9]
+  containment on/off, TC[8,1] undo all actions, TC[9,1] TM[9,2] time reports, which the ground
+  fits against its own clock (offset, residual, drift).
+- **Radiation upsets** (`seu-hang`, `seu-runaway`): a flipped bit in `nav_filter`'s state makes
+  it wait for a frame that never comes, or never finish a job. A task inside one job for over
+  10 times its normal response is *hung* (almost no CPU, no wait chain to another thread) or
+  *runaway* (most of the CPU); Orbitrace restarts that task alone, before the hardware watchdog
+  would reboot the whole computer. A runaway first starves the 100 Hz loop: the reorder
+  protects it, then the runaway itself is diagnosed and restarted.
+- **Eclipse power state** (`mode_mgr`, `ot_power_set`, `ot_orbit_define`): the flight software
+  runs an on-board orbit clock and publishes eclipse through liborbitrace; Orbitrace keeps one
+  baseline per mission mode and power state (`attitude_ctl` 2.4 ms imaging in sunlight, 3.0 ms
+  in eclipse) and centres its ground passes on the orbit, so Figure 3, the passes and the
+  shadow agree.
 - **Probabilistic worst-case response** ([`daemon/sampler.c`](daemon/sampler.c), `task_pwcet`):
   maxima of blocks of 50 response times, fitted live with a Gumbel distribution (method of
   moments), give the response exceeded once in 10^9 jobs and the per-job deadline-miss
@@ -352,6 +403,10 @@ such: [docs/prior-art.md](docs/prior-art.md).
 - The CBMC proofs cover `daemon/actuate.c` only, single-threaded, within bounds (up to 4
   calls, or one call from an arbitrary state), and against our models of the QNX calls, not
   the real kernel.
+- Telecommands carry no authentication: a flight uplink would add CCSDS SDLS (authentication
+  and encryption) under the same packets. The radiation upsets are injected in software, and
+  the eclipse window is a fixed share of the compressed orbit (from Landsat 8's December beta
+  angle), not computed on board from an ephemeris.
 - The black box needs `tracelogger` on the image (present in `mkqnximage` images).
 - cFS ran next to Orbitrace and was monitored, but no fault was injected into cFS yet, and
   cFS's default priorities (183 to 253) sit above Orbitrace's own threads (58 to 60): a flight

@@ -23,6 +23,7 @@ PROOFS=(
   "P4-state|PASS|p4_undo.c|$U -DM_RESTORE_OK -DK=2"
   "P5|PASS|p5_escalate.c|$U $MEM"
   "P5-clock>0|PASS|p5_escalate.c|$U $MEM -DM_CLOCK_POSITIVE"
+  "P6|PASS|p6_eventaction.c|$U $MEM"
 )
 
 printf "%-12s %-8s %-8s %-7s %s\n" PROOF RESULT EXPECTED TIME "FAILED PROPERTIES"

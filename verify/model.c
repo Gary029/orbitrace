@@ -46,12 +46,13 @@ typedef struct {
     int policy, prio; long budget_ns;   /* SchedSet arguments */
     m_sched_t before;                   /* thread state before the call */
     int v_cause, v_rm_fix;              /* verdict being actuated (actuate phase) */
+    int v_self;                         /* hung/runaway verdict whose culprit IS the late task */
 } m_event_t;
 #define M_LOGMAX 24
 static m_event_t m_log[M_LOGMAX];
 static int m_nlog, m_nschedset, m_nkill;
 static int m_phase = M_PH_OTHER;
-static int m_v_cause, m_v_rm_fix;
+static int m_v_cause, m_v_rm_fix, m_v_self;
 static int m_sched_always_ok;           /* harness switch: SchedSet never fails */
 
 /* The event is built in a local and written to the log once, to keep the formula small. */
@@ -59,7 +60,7 @@ static m_event_t m_event(int kind, int pid, int tid)
 {
     m_event_t e = { 0 };
     e.kind = kind; e.phase = m_phase; e.pid = pid; e.tid = tid;
-    e.v_cause = m_v_cause; e.v_rm_fix = m_v_rm_fix;
+    e.v_cause = m_v_cause; e.v_rm_fix = m_v_rm_fix; e.v_self = m_v_self;
     if (M_IN_DOMAIN(pid, tid)) e.before = m_sys[pid][tid];
     return e;
 }
@@ -144,6 +145,7 @@ int thr_status(int pid, int tid, thr_t *out, void *raw)
 
 /* ---------- the rest of orbitraced ---------- */
 g_t g;
+int g_ea_enabled[CAUSE_COUNT];   /* telecmd.c, not compiled here */
 /* The shared-memory region is a malloc'd object: CBMC gives it nondeterministic contents,
  * and m_init_world() only constrains the fields actuate.c reads (no big writes). */
 static ot_shm_t *m_shmp;
@@ -232,7 +234,12 @@ static void m_init_world(void)
         __CPROVER_assume(m_shm.tasks[i].active <= 2);
         __CPROVER_assume(m_shm.tasks[i].pid >= 0 && m_shm.tasks[i].pid <= M_NPID);
         __CPROVER_assume(m_shm.tasks[i].critical <= 1);
+        /* the daemon's own view of each task's process (g.tasks), also from the domain */
+        g.tasks[i].pid = nondet_int();
+        __CPROVER_assume(g.tasks[i].pid >= 0 && g.tasks[i].pid <= M_NPID);
     }
+    /* PUS ST[19] event-action table: any mix of responses enabled or disabled by the ground */
+    for (int c = 0; c < CAUSE_COUNT; c++) g_ea_enabled[c] = nondet_int() != 0;
     /* mission modes: lock table, names and request counter stay arbitrary */
     __CPROVER_assume(m_shm.mode.mode < OT_MAX_MODES && m_shm.mode.safe_mode < OT_MAX_MODES);
     /* thread scheduling states */
@@ -274,6 +281,8 @@ static verdict_t *m_new_verdict(void)
     if (v->culprit_pid >= 1) __CPROVER_assume(v->culprit_prio == m_sys[v->culprit_pid][v->culprit_tid].prio);
 #endif
     m_v_cause = v->cause; m_v_rm_fix = v->rm_fix != 0;
+    m_v_self = (v->cause == CAUSE_HUNG || v->cause == CAUSE_RUNAWAY) && v->culprit_pid >= 1 &&
+               g.tasks[v->task].pid == v->culprit_pid;
     return v;
 }
 

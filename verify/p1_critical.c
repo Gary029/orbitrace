@@ -1,5 +1,5 @@
 /*
- * P1 - critical tasks are never contained.
+ * P1 - critical tasks are never contained (only a stuck critical task is restarted).
  * From an ARBITRARY action/follow-up table (m_havoc_tables: any held actions, any
  * timestamps) and a nondeterministic task registry and thread states, run K steps (each
  * an actuate() of a nondeterministic verdict, or an undo_all()) and check every
@@ -8,7 +8,8 @@
  * holds for these calls after any earlier history, not only after K calls. Default K = 1:
  * every check is about a single actuate() call, so one call from an arbitrary table
  * covers every call of any sequence (K = 2 did not finish within 50 min in CBMC 5.12):
- *   P1a  it is never killed;
+ *   P1a  it is killed only to restart a task stuck mid-job (hung or runaway) when the
+ *        culprit IS that late task's own process (it is already not doing its job);
  *   P1b  it never gets a SCHED_SPORADIC budget and is never priority-boosted (SCHED_FIFO
  *        change): any SchedSet on it comes from the rate-monotonic reorder only
  *        (cause == CAUSE_CPU_HOG && rm_fix);
@@ -38,7 +39,8 @@ int main(void)
     for (int i = 0; i < m_nlog; i++) {
         m_event_t *e = &m_log[i];
         if (e->phase != M_PH_ACTUATE || !m_critical_pid(e->pid)) continue;
-        __CPROVER_assert(e->kind != M_EV_KILL, "P1a: no kill of a critical task's process");
+        __CPROVER_assert(e->kind != M_EV_KILL || e->v_self,
+                         "P1a: a critical task's process is killed only to restart that stuck task itself");
         if (e->kind == M_EV_SCHEDSET) {
             __CPROVER_assert(e->v_cause == CAUSE_CPU_HOG && e->v_rm_fix,
                              "P1b: only the rate-monotonic reorder touches a critical thread");
