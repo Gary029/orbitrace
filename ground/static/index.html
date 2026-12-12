@@ -59,7 +59,7 @@
   .riskword.miss { color: var(--miss); }
   canvas { display: block; width: 100%; border: 1px solid var(--frame); background: var(--paper); }
   #sched { height: 400px; }
-  #resp { height: 150px; }
+  #resp { height: 210px; }
   figcaption { font-size: 13px; color: var(--ink-2); margin-top: 8px; max-width: 110ch; }
   figcaption b { color: var(--ink); }
   .key { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; white-space: nowrap; }
@@ -235,7 +235,8 @@
 
     <figure>
       <div class="fighead"><h2>Figure 2. attitude_ctl response time per job, last 20 s</h2></div>
-      <canvas id="resp" aria-label="Response time per job"></canvas>
+      <canvas id="resp" aria-label="Response time per job, with mission mode, eclipse, the normal band and the predicted worst case"></canvas>
+      <figcaption>Dots: each job's response time. Grey band: p50 to p95 of the last 128 jobs, the normal spread. Dotted line: the response expected once in 10⁹ jobs, from the on-board extreme-value fit for the current mode (it restarts at each mode change). Top strip: mission mode; shaded: in Earth's shadow, where the processor runs 25% slower.</figcaption>
     </figure>
 
     <figure>
@@ -367,6 +368,10 @@ function addTick(m) {
   }
   if (frozenAt === null) for (const [k, e] of lanes) if (nowMs - e.seen > 3000) lanes.delete(k);
   const a = (m.tasks || []).find(t => t.name === 'attitude_ctl');
+  // what Figure 2 draws behind the jobs: mode, eclipse, normal band, predicted worst case
+  ctxPts.push({ t: nowMs, mode: m.sat ? m.sat.mode : '', ecl: m.sat ? m.sat.eclipse : 0,
+                p50: a ? a.p50 : null, p95: a ? a.p95 : null, pw: a && a.pwcet_ms > 0 ? a.pwcet_ms : null });
+  if (ctxPts.length && ctxPts[0].t < cut) ctxPts = ctxPts.filter(p => p.t > cut);
   if (a) {
     spans.push(...(a.spans || []));
     if (spans.length && spans[0][1] < cut) spans = spans.filter(s => s[1] > cut);
@@ -697,14 +702,51 @@ function drawSched() {
   if (cap.innerHTML !== txt) cap.innerHTML = txt;
 }
 
+let ctxPts = [];
 function drawResp() {
   const [g, W, H] = fit($('resp'));
   g.clearRect(0, 0, W, H);
   const a = tick && (tick.tasks || []).find(t => t.name === 'attitude_ctl'), D = a ? a.deadline_ms : 10;
-  const t1 = viewT(), t0 = t1 - RESP_MS, L = 56, R = 14, T = 10, B = 24;
+  const t1 = viewT(), t0 = t1 - RESP_MS, L = 56, R = 14, T = 30, B = 24;
   const ymax = D * 2;
   const x = t => L + (W - L - R) * (t - t0) / RESP_MS, y = v => T + (H - T - B) * (1 - Math.min(v, ymax) / ymax);
   g.font = font(12.5); g.textBaseline = 'middle';
+  const pts = ctxPts.filter(p => p.t >= t0 - 200 && p.t <= t1 + 200);
+  const xc = t => Math.max(L, Math.min(W - R, x(t)));
+  // runs of equal value -> [from, to, value]
+  const runs = key => {
+    const out = [];
+    for (const p of pts) {
+      const last = out[out.length - 1];
+      if (last && last[2] === p[key]) last[1] = p.t; else out.push([p.t, p.t, p[key]]);
+    }
+    for (let i = 0; i + 1 < out.length; i++) out[i][1] = out[i + 1][0];
+    if (out.length) out[out.length - 1][1] = Math.max(out[out.length - 1][1], Math.min(t1, nowMs));
+    return out;
+  };
+  // eclipse: shaded across the plot (neutral, not a signal colour)
+  for (const [a0, a1, e] of runs('ecl')) {
+    if (!e) continue;
+    g.fillStyle = alpha(C.ink3, 0.13);
+    g.fillRect(xc(a0), T, xc(a1) - xc(a0), H - T - B);
+    if (xc(a1) - xc(a0) > 70) { g.fillStyle = C.ink3; g.textAlign = 'left'; g.font = font(11.5); g.fillText('eclipse', xc(a0) + 5, H - B - 9); g.font = font(12.5); }
+  }
+  // mission mode strip above the plot
+  for (const [a0, a1, md] of runs('mode')) {
+    const xa = xc(a0), xb = xc(a1);
+    if (xb - xa < 1) continue;
+    g.strokeStyle = C.rule; g.beginPath(); g.moveTo(xa + .5, 6); g.lineTo(xa + .5, T - 4); g.stroke();
+    g.fillStyle = alpha(C.ink3, 0.10); g.fillRect(xa + 1, 6, xb - xa - 1, T - 10);
+    if (xb - xa > 44 && md) { g.fillStyle = C.ink2; g.textAlign = 'left'; g.font = font(11.5, 600); g.fillText(md, xa + 6, (6 + T - 4) / 2 + 1, xb - xa - 10); g.font = font(12.5); }
+  }
+  // normal band: p50..p95 of the recent window
+  const band = pts.filter(p => p.p50 !== null && p.p95 !== null && p.t >= t0 && p.t <= t1);
+  if (band.length > 1) {
+    g.beginPath();
+    band.forEach((p, i) => i ? g.lineTo(x(p.t), y(p.p95)) : g.moveTo(x(p.t), y(p.p95)));
+    for (let i = band.length - 1; i >= 0; i--) g.lineTo(x(band[i].t), y(band[i].p50));
+    g.closePath(); g.fillStyle = alpha(C.ink3, 0.28); g.fill();
+  }
   for (let v = 0; v <= ymax; v += 5) {
     g.strokeStyle = C.rule2; g.beginPath(); g.moveTo(L, y(v) + .5); g.lineTo(W - R, y(v) + .5); g.stroke();
     g.fillStyle = C.ink3; g.textAlign = 'right'; g.fillText(v + ' ms', L - 8, y(v));
@@ -734,6 +776,26 @@ function drawResp() {
     const lbl = String(w.incident), lw = g.measureText(lbl).width;
     g.textAlign = x(t) + 4 + lw > W - R ? 'right' : 'left';
     g.fillText(lbl, g.textAlign === 'right' ? x(t) - 4 : x(t) + 4, T + 8); g.font = font(12.5); g.textAlign = 'left';
+  }
+  // predicted worst case, 1 in 10^9 jobs (a step line; gaps while it is being learned)
+  {
+    g.strokeStyle = C.ink2; g.lineWidth = 1.4; g.setLineDash([2, 3]); g.beginPath();
+    let on = false, lastPw = null, lastX = L;
+    for (const p of pts) {
+      if (p.t < t0 || p.t > t1) continue;
+      if (p.pw === null) { on = false; continue; }
+      const yy = y(p.pw);
+      if (!on) { g.moveTo(x(p.t), yy); on = true; } else { g.lineTo(x(p.t), y(lastPw)); g.lineTo(x(p.t), yy); }
+      lastPw = p.pw; lastX = x(p.t);
+    }
+    g.stroke(); g.setLineDash([]); g.lineWidth = 1;
+    if (lastPw !== null) {
+      const txt = `worst, 1 in 10⁹: ${lastPw >= 100 ? Math.round(lastPw) : lastPw.toFixed(1)} ms${lastPw > ymax ? ' (above the scale)' : ''}`;
+      g.font = font(12, 600); const tw = g.measureText(txt).width;
+      const yy = Math.max(T + 8, y(lastPw) - 9), xx = Math.min(W - R - tw - 4, lastX - tw - 6);
+      g.fillStyle = alpha(C.paper, 0.85); g.fillRect(xx - 3, yy - 8, tw + 6, 16);
+      g.fillStyle = C.ink2; g.textAlign = 'left'; g.fillText(txt, xx, yy); g.font = font(12.5);
+    }
   }
   for (const [rel, fin] of spans) {
     if (fin < t0 || fin > t1) continue;
@@ -948,7 +1010,7 @@ async function init() {
     if (m.type === 'tick') addTick(m);
     else if (m.type === 'reset') {
       verdicts = []; reports = {}; spans = []; lanes.clear(); openInc = null; setFrozen(null);
-      escalations = []; downlinked.clear(); arrived.clear();
+      escalations = []; downlinked.clear(); arrived.clear(); ctxPts = [];
       $('feed').innerHTML = '<div class="empty">orbitraced restarted. No findings yet.</div>';
     } else if (m.type === 'verdict') addVerdict(m);
     else if (m.type === 'report') { reports[m.incident] = m.report; renderFeed(); }
