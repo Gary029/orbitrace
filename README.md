@@ -305,7 +305,7 @@ python3 ground/server.py                  # open http://localhost:8080
 ```
 
 Inject a fault from the dashboard, or on the target:
-`/data/orbitrace/bin/fsw_inject <ai-spike|inversion|slow-server|drift|nav-search>`;
+`/data/orbitrace/bin/fsw_inject <ai-spike|inversion|slow-server|drift|nav-search|seu-hang|seu-runaway>`;
 check with `/data/orbitrace/bin/orbictl status`. Reproduce the results table:
 `bash scripts/bench.sh 30`. The containment comparison: run `campaign 30 <seed>` once after
 `target-run.sh start <ground_ip> -a` (advise only) and once after a plain `start`, then
