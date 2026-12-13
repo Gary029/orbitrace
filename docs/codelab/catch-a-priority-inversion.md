@@ -124,81 +124,134 @@ While `inversion` runs, a second program can see exactly why `high` is late. Eve
 state is one `devctl()` away:
 
 ```c
-#include <devctl.h>
-#include <fcntl.h>
-#include <sys/procfs.h>
-#include <sys/states.h>
-
 procfs_status st;
 int fd = open("/proc/<pid>/ctl", O_RDONLY);
 memset(&st, 0, sizeof st);
 st.tid = tid;                                   /* which thread */
 devctl(fd, DCMD_PROC_TIDSTATUS, &st, sizeof st, NULL);
-/* st.state         STATE_MUTEX, STATE_READY, STATE_REPLY, ...
- * st.priority      current (possibly boosted) priority
- * st.real_priority the thread's own priority
- * st.blocked.sync.id / st.blocked.connect.pid   what it waits on */
+/* st.state             STATE_MUTEX, STATE_READY, STATE_RUNNING, ...
+ * st.priority          current (possibly boosted) priority
+ * st.real_priority     the thread's own priority
+ * st.blocked.sync.sync address of the mutex it is waiting on */
 ```
 
-And how much CPU each thread used in a window:
+How much CPU each thread used in a window:
 
 ```c
 clockid_t id = ClockId(pid, tid);
 struct timespec ts; clock_gettime(id, &ts);    /* read twice, subtract */
 ```
 
-Sample all three threads every few milliseconds during a miss and you will see:
+And who holds the lock: a QNX mutex is a `struct _sync` in the process's memory. Read it
+through `/proc/<pid>/as` at the address the kernel just gave you; the low 16 bits of its
+`__owner` field are the owner's thread id.
 
-| thread | state | priority / real | CPU in window |
-| --- | --- | --- | --- |
-| high | `STATE_MUTEX` | 50 / 50 | ~0% |
-| low (holds the lock) | `STATE_READY` | 10 / 10 | ~0% |
-| medium | `STATE_RUNNING` | 30 / 30 | ~90% |
+```c
+struct _sync m;
+pread(as_fd, &m, sizeof m, (off_t)st.blocked.sync.sync);
+int holder = m.__owner & 0xffff;
+```
 
-That table **is** the diagnosis: the high thread waits on a lock, the holder is ready but
-not running, and a medium thread has the CPU. `probe/qnx_probe.c` in this repository
-contains a tested version of these calls (its `procfs_state_mutex` and
-`priority_inheritance` checks).
+[`whoblocks.c`](whoblocks.c) puts these together: it samples every thread of a process every
+5 ms and, when one has been stuck on a mutex for 20 ms, prints all of them. Build it, start
+`inversion`, and point `whoblocks` at it:
+
+```bash
+qcc -Vgcc_ntox86_64 -O2 -o whoblocks docs/codelab/whoblocks.c
+scp whoblocks root@<target-ip>:/tmp/
+ssh root@<target-ip>
+# on the target:
+/tmp/inversion > /tmp/inv.out &
+/tmp/whoblocks $(pidin -f an | grep inversion | awk '{print $1}')
+```
+
+On our target:
+
+```
+thread 3 has waited on mutex 0x3532ba3020 for 20 ms; held by thread 2
+  tid  state       prio/real  CPU in last 20 ms
+    1  NANOSLEEP    10 / 10       0%
+    2  READY        10 / 10      23%   <- holds the lock
+    3  MUTEX        50 / 50       0%   <- waiting
+    4  RUNNING      30 / 30      96%
+```
+
+(Thread 1 is `main`, 2 is `low`, 3 is `high`, 4 is `medium`.) That table **is** the
+diagnosis: the high thread waits on a lock, the holder is ready but not running, and a
+medium thread has the CPU. No debugger, no trace viewer, no change to the program being
+watched.
 
 ## 4. Fix it live, then fix it properly (7 min)
 
 **Live (what Orbitrace does on board):** boost the lock holder to the waiter's priority until
-it releases the lock. That is priority inheritance, applied from outside:
+the waiter gets the lock, then put it back. That is priority inheritance, applied from outside:
 
 ```c
 struct sched_param p = { .sched_priority = 50 };
-SchedSet(pid, low_tid, SCHED_FIFO, &p);         /* needs PROCMGR_AID_SCHEDULE / root */
+SchedSet(pid, holder_tid, SCHED_NOCHANGE, &p);  /* needs root (PROCMGR_AID_SCHEDULE) */
 ```
+
+`whoblocks <pid> fix` does this every time it sees the inversion:
+
+```bash
+/tmp/inversion > /tmp/inv.out &
+/tmp/whoblocks $(pidin -f an | grep inversion | awk '{print $1}') fix
+tail -1 /tmp/inv.out
+```
+
+On our target: `boosted the lock holder 72 times`, then `784 jobs, 14 deadline misses`,
+down from 75. Why not zero: `whoblocks` looks every 5 ms, so `high` has often already waited
+5 ms before the boost, and the holder still needs up to 6 ms of CPU. A monitor outside the
+program can shrink the damage, not remove it.
 
 **Properly:** rebuild the lock with inheritance and run again:
 
 ```bash
-ssh root@<target-ip> /tmp/inversion fixed
+/tmp/inversion fixed
 ```
 
-On our target: `809 jobs, 0 deadline misses`. The high thread now waits at most for the rest
-of the 6 ms critical section. Sample the threads again during the low thread's critical section and you will see
-`low` at `priority 50, real_priority 10`: the kernel boosted it for you.
+On our target: `811 jobs, 0 deadline misses`. The kernel boosts the holder the instant `high`
+blocks, so `high` waits at most for the rest of the 6 ms critical section.
 
 ## 5. Let Orbitrace do it for you (5 min)
 
-Orbitrace automates steps 3 and 4 for every periodic task on the system:
+Orbitrace automates steps 3 and 4 for every periodic task on the system, and also covers what
+priority inheritance cannot: semaphores, slow message-passing servers and CPU hogs. Start it
+with the demo flight software and give it about 40 seconds to learn each task's normal
+timing:
 
 ```bash
 ssh root@<target-ip> sh /data/orbitrace/bin/target-run.sh start
+sleep 40
 ssh root@<target-ip> /data/orbitrace/bin/fsw_inject inversion
-ssh root@<target-ip> tail -1 /data/orbitrace/verdicts.jsonl
 ```
 
-The verdict names all three parties, the lock, and the action it took:
+The inversion fault needs the payload thread `ai_detector`, which the demo satellite
+switches off for 30 s of every 90 s orbit while it is in eclipse. If no new verdict
+appears, wait 30 seconds and inject again (`tail /data/orbitrace/fsw.log` shows
+`eclipse exit`). Verdicts are appended to `/data/orbitrace/verdicts.jsonl` as JSON; this
+prints the blame chain of the latest inversion:
+
+```bash
+ssh root@<target-ip> 'grep priority_inversion /data/orbitrace/verdicts.jsonl | tail -1 |
+  sed -e "s/.*\"chain\":\[\"//" -e "s/\"\],\"action\":\"/\naction: /" \
+      -e "s/\",\"blackbox.*//" -e "s/\",\"/\n/g"'
+```
+
+On our target:
 
 ```
 attitude_ctl is blocked in MsgSend to bus_server
 bus_server waits on lock telemetry_lock held by hk_logger
 holder hk_logger (prio 10) is READY but starved of CPU
-pre-empted by ai_detector (prio 30), 87% of the window
+pre-empted by ai_detector (prio 30), 83% of the window
 action: boosted lock holder hk_logger from prio 10 to 50 until it releases telemetry_lock
 ```
+
+This is the same chain as your `whoblocks` table, one level deeper: the late task is not
+waiting on the lock itself but on a server (`bus_server`) that is. The ground station
+(`python3 ground/server.py`, then http://localhost:8080) shows the same verdict, the
+response-time chart and the action taken.
 
 ## What you learned
 

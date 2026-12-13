@@ -197,7 +197,7 @@ Answer keys, verdicts, escalations and reports for every seed are in `docs/resul
 | Monitor CPU | 2.1% and 3.0% of one core over the two final campaigns (354 s and 361 s, 33 and 36 incidents), with schedule streaming; it runs on CPU 0, the flight software on CPU 1 | `orbictl status`, process CPU-time clock |
 | Clock agreement between CPUs | CPU 1 minus CPU 0: -0.019 ms mean over 50 samples, idle | `tools/clkskew` |
 | Every QNX mechanism used | 9 / 9 probe checks pass | [docs/results/2026-12-10-qemu-probe.txt](docs/results/2026-12-10-qemu-probe.txt) |
-| Codelab program | 75 deadline misses in 683 jobs with `PTHREAD_PRIO_NONE`; 0 in 809 with `PTHREAD_PRIO_INHERIT` | `docs/codelab/inversion.c` |
+| Codelab program | 75 deadline misses in 683 jobs with `PTHREAD_PRIO_NONE`; 14 in 784 with the holder boosted live by `whoblocks`; 0 in 811 with `PTHREAD_PRIO_INHERIT` | `docs/codelab/inversion.c`, `docs/codelab/whoblocks.c` |
 
 ### The ground station
 
