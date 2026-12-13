@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="330" viewBox="0 0 1000 330" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <title>A real verdict: attitude_ctl was late because it waited on bus_server, which waited on a lock held by hk_logger, which was starved by ai_detector. Orbitrace boosted hk_logger.</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#111315"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="330" fill="#ffffff"/>
+  <text x="24" y="36" font-size="19" font-weight="700" fill="#111315">Following the wait chain: one real verdict</text>
+  <text x="24" y="58" font-size="14" fill="#4a5057">Pathfinder-style priority inversion on the QNX target. The late task is not the problem; the chain leads to who is.</text>
+
+  <!-- 1 attitude_ctl -->
+  <rect x="24" y="90" width="190" height="92" fill="#ffffff" stroke="#c42b23" stroke-width="2"/>
+  <text x="38" y="116" font-size="16" font-weight="700" fill="#111315">attitude_ctl</text>
+  <text x="38" y="138" font-size="13" fill="#4a5057">prio 50 · 100 Hz control loop</text>
+  <text x="38" y="164" font-size="13" font-weight="700" fill="#c42b23">LATE: 77.8 ms over 10 ms</text>
+
+  <line x1="216" y1="136" x2="272" y2="136" stroke="#111315" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="244" y="124" font-size="12" text-anchor="middle" fill="#4a5057">MsgSend</text>
+
+  <!-- 2 bus_server -->
+  <rect x="274" y="90" width="190" height="92" fill="#ffffff" stroke="#111315"/>
+  <text x="288" y="116" font-size="16" font-weight="700" fill="#111315">bus_server</text>
+  <text x="288" y="138" font-size="13" fill="#4a5057">prio 48 · telemetry server</text>
+  <text x="288" y="164" font-size="13" fill="#111315">state: MUTEX</text>
+
+  <line x1="466" y1="136" x2="522" y2="136" stroke="#111315" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="494" y="124" font-size="12" text-anchor="middle" fill="#4a5057">lock</text>
+
+  <!-- 3 hk_logger (culprit) -->
+  <rect x="524" y="90" width="210" height="92" fill="#f5f6f7" stroke="#111315" stroke-width="3"/>
+  <text x="538" y="116" font-size="16" font-weight="700" fill="#111315">hk_logger</text>
+  <text x="538" y="138" font-size="13" fill="#4a5057">prio 10 · holds telemetry_lock</text>
+  <text x="538" y="164" font-size="13" fill="#111315">state: READY, not running</text>
+  <text x="629" y="84" font-size="12" font-weight="700" text-anchor="middle" fill="#111315">CULPRIT: lock holder</text>
+
+  <line x1="792" y1="136" x2="736" y2="136" stroke="#111315" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="764" y="124" font-size="11" text-anchor="middle" fill="#4a5057">pre-empts</text>
+
+  <!-- 4 ai_detector -->
+  <rect x="794" y="90" width="182" height="92" fill="#ffffff" stroke="#111315"/>
+  <text x="806" y="116" font-size="16" font-weight="700" fill="#111315">ai_detector</text>
+  <text x="806" y="138" font-size="13" fill="#4a5057">prio 30 · payload model</text>
+  <text x="806" y="164" font-size="13" fill="#111315">83% of the CPU</text>
+
+  <!-- how each hop is known -->
+  <g font-size="12" fill="#4a5057">
+    <text x="24" y="210">QNX tells Orbitrace each hop:</text>
+    <text x="24" y="230" font-family="Menlo, Consolas, monospace" fill="#111315">blocked.connect.pid</text><text x="200" y="230">names the server a thread sent to</text>
+    <text x="24" y="250" font-family="Menlo, Consolas, monospace" fill="#111315">lock registry</text><text x="200" y="250">names the holder of a wrapped lock</text>
+    <text x="24" y="270" font-family="Menlo, Consolas, monospace" fill="#111315">ClockId(pid, tid)</text><text x="200" y="270">shows who used the CPU in the late window</text>
+  </g>
+
+  <!-- action -->
+  <rect x="520" y="200" width="456" height="104" fill="#ffffff" stroke="#111315"/>
+  <text x="534" y="226" font-size="15" font-weight="700" fill="#111315">Action, 71 ms after detection</text>
+  <text x="534" y="250" font-size="13" fill="#111315">boost hk_logger from prio 10 to 50 until it releases</text>
+  <text x="534" y="268" font-size="13" fill="#111315">telemetry_lock, then put it back</text>
+  <text x="534" y="292" font-size="13" fill="#4a5057">ai_detector is not touched. No reboot, no watchdog reset.</text>
+</svg>

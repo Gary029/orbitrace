@@ -5,11 +5,85 @@
 > When a task is late, the late task usually isn't the problem. Orbitrace finds the one that
 > is, and contains it before your satellite reboots.
 
+![Orbitrace ground station replaying a recorded QNX session: the response-time chart of the 100 Hz attitude loop with its deadline, the mission-mode strip and eclipse shading, the alarms panel, the space link, and a finding that names the culprit thread, its wait chain and the action taken](docs/dashboard.png)
+
+![Animated mission view from the same recorded session: Landsat 8 on its real orbit over a real Earth crosses the South Atlantic Anomaly, enters Earth's shadow on battery with the payload off, then the camera eases in as it comes into contact with the Svalbard ground station and packets travel up and down the link; on the right, its pointing error from the real job timings](docs/img/mission-view.gif)
+
+*Top: the ground station watching the QNX target. Bottom: the 3D mission view of the same session, with the South Atlantic Anomaly, eclipse and a ground pass with packets on the link (17 s loop, 2.5× speed).*
+
+QNX Global Hackathon 2026 · Category: **Developer Tooling & Host Tools** · Apache-2.0
+
+## At a glance
+
+| | Result (measured on QNX 8.0, QEMU x86_64) |
+| --- | --- |
+| **Finds the real culprit** | 30 / 30 blind faults diagnosed, 0 false alarms, in the recorded session ([report](docs/results/campaign-20261231.md)) |
+| **Fast** | about 0.1 s from fault to verdict for CPU-hog, lock and server faults (medians 82 to 124 ms) |
+| **Contains it, no reboot** | 88% fewer lost control cycles; watchdog resets 5 → 0 ([comparison](docs/results/containment-20261222.md)) |
+| **Survives radiation upsets** | 11 / 11 hung or runaway tasks diagnosed and restarted alone, median 198 to 262 ms |
+| **Cheap enough to fly** | 491 ns per job for the heartbeat; the monitor uses 2 to 3% of one core |
+| **Proven safe to act** | 10 / 10 CBMC model-checking proofs of the containment code pass ([verify/](verify/README.md)) |
+
+## For judges: check it in two minutes
+
+**1. See it work, no QNX needed.** A recorded session from the QNX target (30 faults, all
+seven types) plays into the real dashboard. Needs only Python 3:
+
+```sh
+git clone https://github.com/Gary029/orbitrace && cd orbitrace/ground
+python3 server.py --replay ../docs/replay/orbitrace-session.jsonl.gz
+# open http://localhost:8080 (fault buttons are disabled in a replay)
+```
+
+**2. Check that it really runs on QNX 8.0.** On the target, while the dashboard is live:
+
+```text
+# uname -a
+QNX orbitrace 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# pidin | grep orbitrace
+ 6578178   1 ata/orbitrace/bin/orbitraced  10r SIGWAITINFO
+ 6578178   5 ata/orbitrace/bin/orbitraced  58f NANOSLEEP
+ 6578178   6 ata/orbitrace/bin/orbitraced  59f CONDVAR
+ 6578178   7 ata/orbitrace/bin/orbitraced  60f NANOSLEEP
+ 6606876   1 data/orbitrace/bin/mode_mgr   40f NANOSLEEP
+ 6606877   1 a/orbitrace/bin/attitude_ctl  50f RUNNING
+ 6815771   1 ata/orbitrace/bin/nav_filter  55f NANOSLEEP
+```
+
+Every QNX interface used is listed with the file that uses it in
+[QNX technologies used](#qnx-technologies-used-evidence-of-qnx-use); the day-1 probe of all of
+them is in [docs/results/2026-12-10-qemu-probe.txt](docs/results/2026-12-10-qemu-probe.txt)
+(9 / 9 pass), and every campaign's answer key, verdicts and score are in
+[docs/results/](docs/results).
+
+**3. Try the codelab.** [Catch a priority inversion on QNX 8.0 in 30 minutes](docs/codelab/catch-a-priority-inversion.md):
+recreate the Mars Pathfinder bug, find it with the kernel's own data, fix it live.
+
+**4. Build and run it live.** [Build and run](#build-and-run): QNX SDP 8.0, a QEMU target,
+three terminals.
+
+## Contents
+
+[The problem](#the-problem) · [How it works](#how-it-works) · [One verdict, end to end](#one-verdict-end-to-end) ·
+[Results](#results-qnx-80-qemu-x86_64-kvm-2-vcpus) · [The ground station](#the-ground-station) ·
+[Inside the target](#inside-the-target) · [Build and run](#build-and-run) ·
+[Standards and analysis](#standards-and-analysis-on-board) · [Related work](#related-work) ·
+[Honest limits](#honest-limits)
+
+## The problem
+
 In 1997 Mars Pathfinder kept resetting on Mars: a low-priority task held a shared lock, a
 medium-priority task kept it off the CPU, and the high-priority bus task missed its deadline.
 Finding that took engineers hours of lab replay with debug tools that never flew.
 
-Orbitrace runs **on the QNX target** and makes that diagnosis while the system keeps running:
+Flight software today is still debugged that way. A watchdog tells you *that* the control loop
+was late, never *why*; the late task is usually the victim. Orbitrace runs **on the QNX
+target** and answers "why" while the system keeps running, then fixes the cause without a
+reboot.
+
+## How it works
+
+![Architecture: on a QNX 8.0 target, the flight software runs on CPU 1 and reports each job through shared memory; orbitraced on CPU 0 detects a deadline at risk, follows the wait chain through /proc, contains the culprit with SchedSet and escalates to safe mode if needed. Telemetry and commands travel to the ground station as CCSDS/PUS-C packets during passes](docs/img/architecture.svg)
 
 1. **Detect**: every periodic task reports each job's timing through a two-call heartbeat;
    Orbitrace raises "deadline at risk" *before* a miss (in-flight overrun, slack, CUSUM shift,
@@ -38,6 +112,8 @@ Orbitrace runs **on the QNX target** and makes that diagnosis while the system k
 7. **Ground station + AI analyst**: a live dashboard, and Claude turning each verdict into a
    plain-English incident report with a suggested fix, on the ground, never in the flight path.
 
+### What it understands
+
 It understands how satellite flight software is actually organised: **rate groups** (100 Hz
 control, 10 Hz navigation, 1 Hz housekeeping, background scrubbing), **mission modes** (safe,
 nominal, imaging, downlink) with a separate timing baseline per mode so a mode change is not
@@ -53,7 +129,9 @@ has its containment logic **checked with the CBMC model checker** (critical task
 throttled, a response the ground disabled is never taken, every action is undone, safe mode is never requested twice in 20 s), and the ground station speaks **MCP** (so Claude can answer "why did attitude_ctl miss its
 deadlines?") and **OpenTelemetry** (Grafana, Jaeger, any OTLP collector).
 
-**Beyond satellites.** Nothing in the daemon is satellite-specific: it needs two calls per job
+### Beyond satellites, and why QNX
+
+Nothing in the daemon is satellite-specific: it needs two calls per job
 from each periodic task and the QNX kernel interfaces. The same wait-chain blame and
 containment apply to any QNX system with deadlines: an ADAS perception pipeline whose camera
 server stalls, a surgical robot's control loop starved by a logging thread, a PLC scan cycle
@@ -61,22 +139,27 @@ behind a lock held by a diagnostics task. QNX is what makes it possible live: pe
 clocks, message passing whose blocked state names the server, `SCHED_SPORADIC` budgets that
 contain a thread without killing it, and a scheduler whose priorities mean exactly what they say.
 
-Category: **Developer Tooling & Host Tools** (QNX Global Hackathon 2026).
+## One verdict, end to end
 
-### Try it without QNX (2 minutes)
+![A real verdict from the QNX target: attitude_ctl was 77.8 ms late because it was blocked in MsgSend to bus_server, which waited on telemetry_lock held by hk_logger, which was ready but pre-empted by ai_detector using 83% of the CPU. Orbitrace boosted hk_logger from priority 10 to 50 until it released the lock](docs/img/wait-chain.svg)
 
-A recorded 6.6-minute session from the current build (blind campaign seed 20261231: 30 faults
-across all seven types including radiation upsets, containment on, 30/30 diagnosed) plays into
-the real dashboard, with the alarms, eclipse and space-link packets.
-Needs only Python 3:
+The same verdict as the target writes it (`/data/orbitrace/verdicts.jsonl`, shortened):
 
-```sh
-git clone https://github.com/Gary029/orbitrace && cd orbitrace/ground
-python3 server.py --replay ../docs/replay/orbitrace-session.jsonl.gz
-# open http://localhost:8080 (fault buttons are disabled in a replay)
+```json
+{"incident":1, "late_task":"attitude_ctl", "late_ms":77.75, "deadline_ms":10.0,
+ "cause":"priority_inversion", "culprit":"hk_logger", "culprit_prio":10,
+ "second":"ai_detector", "second_prio":30, "lock":"telemetry_lock", "blame_ms":70.7,
+ "chain":["attitude_ctl is blocked in MsgSend to bus_server",
+          "bus_server waits on lock telemetry_lock held by hk_logger",
+          "holder hk_logger (prio 10) is READY but starved of CPU",
+          "pre-empted by ai_detector (prio 30), 83% of the window"],
+ "action":"boosted lock holder hk_logger from prio 10 to 50 until it releases telemetry_lock",
+ "blackbox":"incident-1.kev"}
 ```
 
 ## Results (QNX 8.0, QEMU x86_64, KVM, 2 vCPUs)
+
+![Bar chart: control cycles lost per fault type with advise-only versus containment on, over the same 30 blind faults. Pathfinder inversion 398 vs 24, slow server 317 vs 16, AI spike 116 vs 4, star tracker lost 45 vs 3, drift 53 vs 61 (advise only by design)](docs/img/containment.svg)
 
 **Containment cuts lost control cycles by 88% and prevented every watchdog reset.** The same
 blind sequence of 30 faults (seed 20261222) ran twice: once with Orbitrace in advise-only
@@ -148,6 +231,9 @@ late. Orbitrace boosted the lock holder and, seeing 302 ms without a watchdog ki
 `nav_filter` was still in force, so `attitude_ctl` was not hurt, and `nav_filter` still met its
 own 100 ms deadline: Orbitrace reported nothing. Arguably right, but it is a miss by the key.
 
+<details>
+<summary><b>Every campaign we ran (17 seeds, including the bad ones), how verdicts are matched, and what each taught us</b></summary>
+
 | Seed | Build | Correct | False alarms | Report |
 | --- | --- | --- | --- | --- |
 | 20261231 | current build, recorded as the replay session; all seven faults, containment on, 0 watchdog resets | 30 / 30 | 0 | [campaign-20261231.md](docs/results/campaign-20261231.md) |
@@ -188,6 +274,8 @@ What the campaigns taught us, each fixed in the build:
   stamped its start on CPU 1;
 - a priority reorder undone at every tick by message-driven priority (see QNX features).
 
+</details>
+
 Answer keys, verdicts, escalations and reports for every seed are in `docs/results/`.
 
 | Measurement | Result | How |
@@ -201,9 +289,10 @@ Answer keys, verdicts, escalations and reports for every seed are in `docs/resul
 
 ### The ground station
 
-![Ground station (control-room theme, replay of the recorded session) held on an AI-spike finding: ai_preproc, a priority-52 payload thread, used 40% of the window ahead of the 100 Hz attitude loop; Orbitrace capped it to a 1 ms / 10 ms sporadic budget. Figure 2 shows the mission-mode strip, eclipse shading, the normal band and the predicted 1-in-10^9 worst case; the side column has the alarms, the space link with the pass summary, and the finding](docs/dashboard.png)
-
-![Figure 3, mission view: Landsat 8 on its real orbit over a real Earth, with the day side lit by the real Sun, and its pointing](docs/mission-view.png)
+Figure 3, the mission view at the top of this page, puts the same telemetry in space: Landsat 8
+on its real orbit (SGP4 from published elements) over a real Earth lit by the real Sun, the
+eclipse arc from Earth's shadow, the South Atlantic Anomaly where radiation upsets are most
+likely, a red marker when one is diagnosed, and packets on the Svalbard link during each pass.
 
 The dashboard draws the live system the way real-time papers draw a schedule: one lane per
 flight thread, built from each thread's CPU-time clock (`ClockId(pid, tid)`) sampled every 2 ms,
@@ -223,7 +312,7 @@ desktop notifications when the tab is in the background, shelving a cause for 10
 (ISA-18.2), and the alarm rate per hour. The page opens in a dark **control-room** theme; the
 original ink-on-paper **report style** is one click away (`?theme=light`).
 
-## How it works
+## Inside the target
 
 On the target, the demo flight software runs on CPU 1 and the monitor on CPU 0:
 

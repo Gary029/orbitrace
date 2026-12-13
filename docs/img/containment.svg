@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="340" viewBox="0 0 1000 340" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <title>Control cycles lost per fault type, advise-only versus containment on, same 30 blind faults (seed 20261222): 929 versus 108 in total</title>
+  <rect width="1000" height="340" fill="#ffffff"/>
+  <text x="24" y="36" font-size="19" font-weight="700" fill="#111315">Containment cuts lost control cycles by 88%</text>
+  <text x="24" y="58" font-size="14" fill="#4a5057">Same 30 blind faults run twice on QNX 8.0. Cycles of the 100 Hz loop that missed 10 ms or never ran.</text>
+
+  <!-- legend -->
+  <rect x="640" y="76" width="14" height="14" fill="#9aa0a6"/><text x="660" y="88" font-size="13" fill="#111315">advise only (detects, never acts)</text>
+  <rect x="640" y="98" width="14" height="14" fill="#111315"/><text x="660" y="110" font-size="13" fill="#111315">containment on</text>
+
+  <!-- scale: 400 cycles = 560 px, x0 = 210 -->
+  <g font-size="14" fill="#111315">
+    <text x="196" y="146" text-anchor="end">Pathfinder inversion</text>
+    <rect x="210" y="132" width="557" height="12" fill="#9aa0a6"/><text x="773" y="143" font-size="12">398  (5 watchdog resets)</text>
+    <rect x="210" y="146" width="34" height="12" fill="#111315"/><text x="250" y="157" font-size="12">24  (0 resets)</text>
+
+    <text x="196" y="190" text-anchor="end">Slow server</text>
+    <rect x="210" y="176" width="444" height="12" fill="#9aa0a6"/><text x="660" y="187" font-size="12">317</text>
+    <rect x="210" y="190" width="22" height="12" fill="#111315"/><text x="238" y="201" font-size="12">16</text>
+
+    <text x="196" y="234" text-anchor="end">AI spike</text>
+    <rect x="210" y="220" width="162" height="12" fill="#9aa0a6"/><text x="378" y="231" font-size="12">116</text>
+    <rect x="210" y="234" width="6" height="12" fill="#111315"/><text x="222" y="245" font-size="12">4</text>
+
+    <text x="196" y="278" text-anchor="end">Star tracker lost</text>
+    <rect x="210" y="264" width="63" height="12" fill="#9aa0a6"/><text x="279" y="275" font-size="12">45</text>
+    <rect x="210" y="278" width="4" height="12" fill="#111315"/><text x="220" y="289" font-size="12">3</text>
+
+    <text x="196" y="322" text-anchor="end">Drift</text>
+    <rect x="210" y="308" width="74" height="12" fill="#9aa0a6"/><text x="290" y="319" font-size="12">53</text>
+    <rect x="210" y="322" width="85" height="12" fill="#111315"/><text x="301" y="333" font-size="12">61  (advise only by design: the critical task itself slowed)</text>
+  </g>
+  <line x1="210" y1="124" x2="210" y2="336" stroke="#111315"/>
+</svg>
