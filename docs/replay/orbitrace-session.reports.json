@@ -1,0 +1,1087 @@
+{
+ "1": {
+  "summary": "The attitude control task (attitude_ctl) finished its job in 33.1 ms when it had only 10 ms. It was not slow itself: it had sent a request to bus_server and was waiting for the reply. bus_server was sleeping (NANOSLEEP, a timed pause) instead of answering, using 0% CPU. Orbitrace classified this as a slow server and restarted bus_server through the supervisor. The evidence supports that verdict: 38 of 40 snapshots of thread states show the same picture.",
+  "timeline": [
+   "Orbitrace sees attitude_ctl's current job running past 70% of its 10 ms deadline and starts an investigation (E2).",
+   "Thread-state snapshots show attitude_ctl blocked in MsgSend to bus_server. MsgSend means it sent a request and is waiting for the reply (E4).",
+   "The same snapshots show bus_server blocked in NANOSLEEP. It is pausing on a timer instead of serving the request (E5). 38 of 40 snapshots agree (E6).",
+   "attitude_ctl finally completes after 33.1 ms, more than 3x its 10 ms deadline (E1).",
+   "Verdict: slow_server, with bus_server (priority 50) as the culprit (E3).",
+   "Orbitrace restarts bus_server (pid 6606874) via the supervisor (E7).",
+   "Black box trace incident-1.kev is saved for ground analysis (E8)."
+  ],
+  "root_cause": "bus_server sleeps (NANOSLEEP) while handling attitude_ctl's request, so attitude_ctl sits waiting for the reply and misses its 10 ms deadline. This is a slow-server problem, not CPU starvation and not a lock problem: bus_server used about 0% CPU and no mutex is involved. The sleep is most likely a delay or poll loop inside the request-handling path, for example waiting on bus hardware.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Take the sleep out of bus_server's request path. Instead of calling nanosleep while a client waits, reply to attitude_ctl right away with the last known bus data, or with an 'in progress' status. Do the slow or timed bus access in a separate worker thread (or with a timer pulse), and MsgReply when the data is ready. As a safety net, have attitude_ctl use a bounded send, such as TimerTimeout before MsgSend, so it can fall back instead of blocking past its deadline. Check incident-1.kev on the ground to find the exact nanosleep call site.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "2": {
+  "summary": "The navigation filter (nav_filter) stopped making progress: one job ran 164.9 ms against a 100 ms deadline when it normally takes 3.1 ms. During that time it used no CPU and sat waiting on a semaphore (a signal one thread waits on until another thread posts it). Orbitrace does not track that semaphore, and no tracked thread was holding anything it needed, so nothing was going to wake it. All 40 of 40 state samples agreed. Orbitrace classified this as a hang and restarted nav_filter, which clears any bad in-memory state. The evidence clearly shows a hang. It does not prove the cause was radiation. An untracked thread that never posted the semaphore, or a software bug, would look exactly the same.",
+  "timeline": [
+   "Normal operation: nav_filter jobs take about 3.1 ms each (E4).",
+   "A nav_filter job starts, then blocks waiting on an untracked semaphore and stops using CPU (E5, E6).",
+   "The job passes 70% of its 100 ms deadline, which triggers Orbitrace's check (E2).",
+   "Orbitrace samples the thread 40 times; all 40 show the same stuck wait (E8).",
+   "Verdict: hung, culprit nav_filter at priority 55 (E3, E7).",
+   "The job reaches 164.9 ms, well past the 100 ms deadline (E1, E4).",
+   "Action: the supervisor restarts nav_filter (pid 6606878) (E9).",
+   "The black box trace is saved as incident-2.kev for ground analysis (E10)."
+  ],
+  "root_cause": "nav_filter blocked forever on a semaphore that nothing was going to post. It was idle at 0% CPU, and no tracked thread held the resource (E5, E6, E8). That makes this a hang rather than a CPU hog or a priority inversion (E3). Orbitrace attributes it to corrupted state such as a radiation upset (E7). That is plausible, but the evidence only proves a missing wake-up. The semaphore is untracked, so a thread outside Orbitrace's view that failed to post it is equally consistent with what was seen (E5).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ],
+  "suggested_fix": "In nav_filter, replace the blocking sem_wait() on this semaphore with sem_timedwait() and a timeout well under the deadline, for example 50 ms. On timeout, skip the cycle and reinitialize the semaphore so the task can never block forever. Also register the semaphore with Orbitrace so future incidents show which thread was supposed to post it. Then review incident-2.kev on the ground to check whether the post was simply missed (a software bug) or the state was actually corrupted.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "3": {
+  "summary": "The navigation filter (nav_filter) froze partway through one of its jobs. It sat waiting on a semaphore (a signal another part of the software is supposed to send) for 144 ms against a 100 ms deadline. Its jobs normally finish in 3.2 ms. It used no CPU and no monitored thread was holding up that signal, so it was waiting for something that was never going to arrive. Orbitrace restarted nav_filter in a fresh process to clear the bad state. The evidence supports this 'hung' verdict. However, the claim that a radiation upset caused it is a plausible guess, not something the evidence proves.",
+  "timeline": [
+   "nav_filter starts a job that normally takes about 3.2 ms (E4).",
+   "nav_filter blocks on a semaphore that Orbitrace does not track, so the sender cannot be identified (E5).",
+   "The job passes 70% of its 100 ms deadline, which triggers an Orbitrace investigation (E2).",
+   "Orbitrace finds 0.0% CPU use and no monitored thread holding what nav_filter needs. All 40 of 40 thread-state snapshots agree (E6, E8).",
+   "Orbitrace reports cause 'hung', culprit nav_filter at priority 55 (E3, E7).",
+   "By the time of reporting, nav_filter has run 144.2 ms against its 100 ms deadline (E1).",
+   "Orbitrace restarts nav_filter (pid 6643739) through the supervisor (E9).",
+   "A black-box trace is saved as incident-3.kev (E10)."
+  ],
+  "root_cause": "nav_filter was blocked indefinitely on an untracked semaphore that nothing was going to signal. This was not a CPU problem or lock contention: it used no CPU (E6) and no monitored thread held the resource (E6). All 40 snapshots showed the same stuck state, so this was not a brief stall (E8). Orbitrace attributes the cause to corrupted state, such as from a radiation upset (E7). The evidence cannot rule out a second possibility, because the semaphore is untracked (E5). An untracked thread or driver may have failed to send the signal, for example because it crashed or skipped a post. The black-box trace should be checked to decide between these (E10).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ],
+  "suggested_fix": "Change nav_filter's semaphore wait from sem_wait to sem_timedwait with a timeout of about 20 ms. That is well above the 3.2 ms normal job time and well below the 100 ms deadline. On timeout, nav_filter should skip or flag that cycle and recover, so it never blocks past its deadline. Also register this semaphore and the thread that signals it with Orbitrace. A future wait chain can then show whether the signalling side stopped working, as opposed to nav_filter's own state being corrupted. If restarts recur, review incident-3.kev for the last signal sent before the hang.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "4": {
+  "summary": "The attitude control task (attitude_ctl) missed its 10 ms deadline by about 3.2 ms. It was ready to run but never got the processor in time, because a higher-priority image preprocessing thread (ai_preproc, priority 52) was using about 40% of the processor during that window. Orbitrace labelled this a CPU hog, meaning one thread taking more processor time than the system can afford. It limited ai_preproc to 1 ms of run time per 10 ms for 8 seconds and saved a trace file. The evidence supports this verdict, but only 9 of 16 thread-state snapshots agree, so the picture is moderately strong rather than conclusive.",
+  "timeline": [
+   "t = 56910.3 ms after boot: Orbitrace sees that attitude_ctl's job has not started even though 70% of its 10 ms deadline has already passed (E2).",
+   "During that window, attitude_ctl is READY, meaning it is waiting only for the processor (E4). Meanwhile ai_preproc (priority 52) uses 40% of the processor time (E5).",
+   "attitude_ctl finishes about 3.2 ms past its 10 ms deadline (E1).",
+   "About 86.6 ms after detection, Orbitrace concludes cpu_hog with ai_preproc as the culprit. 9 of 16 thread-state snapshots support this (E3, E6).",
+   "Orbitrace limits ai_preproc with a sporadic budget of 1 ms per 10 ms for 8 s. A sporadic budget is a QNX scheduling rule that caps how much processor time a thread may use in each period (E7).",
+   "A black-box trace is saved as incident-4.kev for ground analysis (E8)."
+  ],
+  "root_cause": "ai_preproc runs at priority 52, which is evidently above attitude_ctl, and it has no limit on how much processor time it may take. When it ran hard and used 40% of the window, attitude_ctl sat ready but unable to start until 70% of its deadline had passed, so it finished about 3.2 ms late (E1, E2, E4, E5). No lock or second thread appears in the wait chain, which rules out priority inversion, where a task is blocked behind a lower-priority thread holding a shared lock. The CPU hog verdict fits (E3, E4). One caveat: only 9 of 16 snapshots agree (E6), and 40% is not the whole window, so other threads may also have taken some processor time.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Make the on-board cap permanent in ai_preproc's launch configuration. Run it under SCHED_SPORADIC with a budget of roughly 1\u20132 ms per 10 ms, and set its low (budget-exhausted) priority below attitude_ctl. Alternatively, lower ai_preproc's normal priority below attitude_ctl. Either way, image preprocessing can then never block attitude control. Use incident-4.kev on the ground to confirm ai_preproc's real processor needs before choosing the final budget (E5, E7, E8).",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "5": {
+  "summary": "The attitude control task (attitude_ctl) ran 49 ms against its 10 ms deadline, about five times too long. It was not busy and not starved of CPU. It was waiting on a reply from bus_server, and bus_server was sleeping (a timed pause called NANOSLEEP) in the middle of handling that request. Orbitrace classified this as a slow server and restarted bus_server through the supervisor. The evidence supports that verdict.",
+  "timeline": [
+   "attitude_ctl started a job with a 10 ms deadline and sent a request to bus_server with MsgSend, QNX's message call that blocks the sender until the server replies (E4).",
+   "bus_server went into a timed sleep (NANOSLEEP) instead of replying, so attitude_ctl stayed blocked (E5).",
+   "Orbitrace raised an alarm when the in-flight job passed 70% of its deadline (E2).",
+   "Over the blame window, 37 of 40 thread-state samples showed the same wait chain (E6).",
+   "The job finished at 49.0 ms against the 10 ms deadline (E1).",
+   "Orbitrace gave the verdict slow_server with culprit bus_server at priority 50 (E3).",
+   "bus_server (pid 6635546) was restarted via the supervisor (E7).",
+   "A black-box trace was saved as incident-5.kev for ground analysis (E8)."
+  ],
+  "root_cause": "bus_server puts a sleep (NANOSLEEP) inside the path where it handles client requests. While it sleeps, any client waiting on its reply is stuck too. Here that client was the time-critical attitude_ctl, which sat blocked in MsgSend until well past its deadline (E1, E4, E5). This is not a CPU hog: the culprit used 0% CPU in the verdict data. It is also not a priority inversion, because no shared lock is involved. The samples were consistent, with 37 of 40 agreeing (E6).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Move the sleep and any other slow work out of bus_server's request path. bus_server should reply to MsgSend straight away, using cached or latest data. Any waiting, such as bus settle time or polling delays, should happen in a separate worker thread, or be handled with a timer pulse instead of NANOSLEEP. Also give attitude_ctl's MsgSend a timeout (TimerTimeout) so a slow server cannot block it past its deadline. Use incident-5.kev to find exactly which code path calls the sleep.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "6": {
+  "summary": "The attitude control task (attitude_ctl) finished 111.8 ms late against a 10 ms deadline, about 11 times over budget (E1). Orbitrace caught it when the running job passed 70% of its deadline (E2). For almost the whole incident (39 of 40 samples), attitude_ctl was neither running nor waiting on another thread. It was asleep in a timed sleep call (NANOSLEEP, meaning 'pause this thread for a set time') (E4, E5). Orbitrace listed the cause as 'unknown' and named attitude_ctl itself as the culprit (E3). No other thread or lock appears in the wait chain, so the evidence suggests the task delayed itself by sleeping in the middle of its job. That fits the verdict and makes it more specific. Because attitude control is critical, Orbitrace only issued advice and took no corrective action (E6). No black box trace was saved, because the recorder was still saving an earlier incident (E7).",
+  "timeline": [
+   "Orbitrace sees attitude_ctl's current job pass 70% of its 10 ms deadline and starts an investigation (E2).",
+   "Orbitrace samples thread states 40 times. In 39 samples, attitude_ctl is blocked in NANOSLEEP, a timed sleep (E4, E5).",
+   "Orbitrace issues its verdict: cause unknown, culprit attitude_ctl at priority 50 (E3).",
+   "On-board action is advise only, since the culprit is a critical task (E6).",
+   "The black box trace is not saved because the recorder is busy with the previous incident (E7).",
+   "The job finishes 111.8 ms late against its 10 ms deadline (E1)."
+  ],
+  "root_cause": "The likely cause is that attitude_ctl put itself to sleep while a job was in progress. It was found in a timed sleep (NANOSLEEP) in 39 of 40 samples (E4, E5). It was not blocked on a lock or another thread, and Orbitrace named no second thread or lock (E3, E4). This points to a self-inflicted delay rather than interference from another task. Possible sources include: a sleep or delay call inside the control step; a polling or retry loop that sleeps while waiting for a sensor or actuator; or a wrongly computed sleep length (for example, units mixed up, or relative time used where absolute time was meant). Any of these could stretch a 10 ms job past 100 ms (E1). Without the black box trace (E7), the exact line of code cannot be confirmed.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7"
+  ],
+  "suggested_fix": "Remove any sleep or delay from attitude_ctl's per-cycle work path. Pace the loop only at the end of each cycle, using clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next_release) with next_release advanced by exactly 10 ms each cycle, or use a QNX periodic timer (timer_create/timer_settime) that delivers a pulse. If the task currently sleeps while waiting for sensor or actuator data, replace the sleep with an event-driven wait that has a timeout (for example, MsgReceive with TimerTimeout capped at 2 ms) and a fallback path. Also check every nanosleep argument for unit errors (ms versus ns). Re-run with the black box free so the trace can confirm the sleeping call site.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "7": {
+  "summary": "The navigation filter task (nav_filter) missed its 100 ms deadline and ran 141 ms on a job that normally takes 2.7 ms. It was not busy and not blocked by another monitored thread. It sat idle, waiting on a semaphore (a signal flag one thread waits on until another thread raises it) that Orbitrace does not track, and nothing ever raised it. Orbitrace classed this as a hang and restarted nav_filter, which is a reasonable recovery. The evidence supports 'hung'. The claim that a radiation upset corrupted its state is only one possible explanation. A missing signal from an untracked thread, or a software bug, fits the evidence just as well.",
+  "timeline": [
+   "T+78816.2 ms: Orbitrace's watchdog fired because nav_filter's current job passed 70% of its 100 ms deadline (E2).",
+   "Over the next ~69 ms, Orbitrace took 40 thread-state samples, and all 40 showed nav_filter waiting on an untracked semaphore with 0% CPU use (E5, E6, E8).",
+   "nav_filter's job reached 141 ms against a 100 ms deadline; normal is 2.7 ms (E1, E4).",
+   "Verdict: hung, culprit nav_filter at priority 55 (E3, E7).",
+   "Action: the supervisor restarted nav_filter (pid 6651931) (E9).",
+   "A black-box trace was saved as incident-7.kev (E10)."
+  ],
+  "root_cause": "nav_filter blocked forever waiting on a semaphore that no monitored thread was going to signal (E5, E6). It used no CPU, so it was not a CPU hog (E6). No monitored thread held what it was waiting for, so it was not a priority inversion, where a high-priority task waits on a lock held by a lower-priority one (E6). All 40 samples agreed (E8). This is a genuine hang (E3, E4). Why the signal never came is not proven. Orbitrace suggests corrupted state from a radiation upset (E7). Because the semaphore is unregistered, the thread that should have signalled it may simply be outside Orbitrace's view. That thread may have failed or skipped its signal, or there may be a logic bug.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ],
+  "suggested_fix": "In nav_filter, replace the blocking sem_wait() with sem_timedwait() and a timeout well under the deadline, for example 50 ms. On timeout, log the event and recover, using the last good state, instead of hanging. Also register this semaphore, and the thread that posts to it, with Orbitrace, so a repeat can tell a missing poster from corrupted state. Then review incident-7.kev to see which thread was supposed to post the semaphore and what it was doing.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "8": {
+  "summary": "The attitude control task (attitude_ctl) missed its timing. Orbitrace found that no other task blocked or crowded it out. The task itself is doing more work every cycle: its CPU time per job rose from 1.53 ms to 2.81 ms, about 84% more. Because attitude control is flight-critical, Orbitrace only raised an advisory and did not throttle or restart it. A trace was saved for engineers to review.",
+  "timeline": [
+   "Orbitrace noticed attitude_ctl's own CPU time per job creeping upward, which triggered the check (E2).",
+   "Over the monitored period, CPU time per job grew from 1.53 ms to 2.81 ms (E5).",
+   "A late job was recorded: attitude_ctl ran 5.1 ms against its 10 ms deadline (E1).",
+   "Thread-state sampling showed the task was busy running, not waiting on a lock or another task. 13 of 14 samples agreed (E4, E6).",
+   "Verdict: self_drift, with attitude_ctl (priority 50) as the culprit (E3).",
+   "Action: advise only, because the culprit is critical. Black box trace saved as incident-8.kev (E7, E8)."
+  ],
+  "root_cause": "Self drift: attitude_ctl's own workload per cycle is growing (1.53 ms to 2.81 ms of CPU per job). The cause is not interference from another thread or a blocked lock. 'Self drift' means the task slows down on its own, often because work grows with accumulated data, such as a growing list, a filter history, or retries. The task spent its time running rather than waiting, and nearly all samples agree (E2, E3, E4, E5, E6). One open point: the 5.1 ms run is longer than the 2.81 ms CPU figure, so the trace should be checked to confirm where the rest of the time went (E1, E5, E8).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Open incident-8.kev and profile attitude_ctl to find which part of its per-cycle loop is growing (E8). Then put a fixed upper limit on that per-cycle work, for example a capped buffer or history length, or a fixed iteration count. Any non-essential computation, such as logging or diagnostics, should move into a separate lower-priority thread. That keeps the 10 ms control cycle's CPU time flat. Until the fix is in, ground should watch attitude_ctl's CPU-per-job figure. Orbitrace will not intervene on its own because the task is critical (E7).",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "9": {
+  "summary": "The navigation filter (nav_filter) stopped making progress mid-job and missed its 100 ms deadline, running 151.6 ms instead of its usual 2.7 ms (E1, E4). It was not busy: it used 0% CPU and sat waiting on a semaphore (a signal one thread waits for until another thread sends it) (E5, E6). No monitored thread was responsible for sending that signal, so it would likely have waited forever. All 40 state samples agreed (E8). Orbitrace classified this as a hang and restarted nav_filter, which clears any stuck state (E3, E9). I agree it was a hang. However, the evidence does not prove the radiation-upset explanation (E7). Because the semaphore is unregistered, Orbitrace cannot see which thread was supposed to signal it (E5, E6). A software bug, such as a missed or lost signal from an unmonitored thread, fits the evidence equally well.",
+  "timeline": [
+   "T0: nav_filter starts a job that normally takes about 2.7 ms (E4).",
+   "Shortly after: nav_filter blocks waiting on an unregistered semaphore and uses no CPU from then on (E5, E6).",
+   "About 70 ms into the 100 ms deadline: the 'in-flight job past 70% of deadline' trigger fires (E2).",
+   "Detection at mission time 100862.3 ms; 40 of 40 thread-state samples show the same blocked state (E8).",
+   "About 81 ms after detection: verdict 'hung', culprit nav_filter at priority 55 (E3).",
+   "The job has now run 151.6 ms against the 100 ms deadline (E1, E4).",
+   "Action: the supervisor restarted nav_filter (pid 6672411) (E9).",
+   "Black box trace saved as incident-9.kev for ground analysis (E10)."
+  ],
+  "root_cause": "nav_filter was blocked on a semaphore that was never signalled. It used 0% CPU, and no monitored thread held or owed that signal, so it waited indefinitely (E5, E6, E8). This is a genuine hang, not CPU starvation or a priority inversion (E3, E6). The deeper cause is not confirmed. Orbitrace suggests corrupted state from a radiation upset (E7). Because the semaphore is unregistered (E5), a missed signal from an unmonitored thread, such as a sensor driver or callback, is equally consistent with the evidence. The trace incident-9.kev (E10) should be reviewed to tell the two apart.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ],
+  "suggested_fix": "Change nav_filter's semaphore wait from sem_wait to sem_timedwait with a timeout of about 50 ms, which is half the deadline. On timeout, the filter should skip the cycle, log it, and propagate its last good state, so it never blocks indefinitely. Also register this semaphore and the thread that posts it with Orbitrace. Then any future wait chain will show who failed to signal, which separates a software bug from a radiation upset. Review incident-9.kev to see which thread last posted the semaphore.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "10": {
+  "summary": "The attitude control task (attitude_ctl) took 7.3 ms to finish a job that must be done within 10 ms. It did not miss the deadline, but it crossed the 70% early-warning line. Orbitrace found that nothing else was blocking or crowding it out. The task itself is simply doing more work per cycle than before: its processor time per job grew from about 2.5 ms to 4.3 ms, roughly 74% more. Because attitude control is flight-critical, Orbitrace only raised an advisory and did not throttle it. A trace was saved for ground analysis.",
+  "timeline": [
+   "Baseline: attitude_ctl used about 2.46 ms of CPU time per job (E5).",
+   "Over time its CPU time per job rose to about 4.27 ms (E5).",
+   "Detection at about 114354 ms mission time: a job took 7.3 ms against its 10 ms deadline, past the 70% warning threshold (E1, E2).",
+   "Orbitrace checked 22 snapshots of the thread's state. 20 showed it running rather than waiting on a lock or another task (E4, E6).",
+   "Verdict about 77 ms after detection: cause self_drift, meaning the task's own workload grew. Culprit is attitude_ctl at priority 50 (E3).",
+   "Action: advisory only, with no throttling because the task is critical (E7).",
+   "Black box trace saved as incident-10.kev (E8)."
+  ],
+  "root_cause": "Self-drift: attitude_ctl's own computation per cycle grew by about 74%, from 2.46 ms to 4.27 ms of CPU time per job. The task spent its time executing, not waiting on other threads or locks (E4, E5, E6), so this is not priority inversion or interference from another task (E3). The incident occurred while the satellite was in imaging mode. That mode may require more attitude computation, for example finer pointing or more sensor data, but the evidence does not confirm that link.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Use the saved trace incident-10.kev to find which part of attitude_ctl's loop grew. Check for code paths enabled in imaging mode, for example a heavier estimator or filter, larger sensor batches, or logging and diagnostics added to the control loop. Move any non-control work, such as telemetry formatting, logging or recalibration, out of the 10 ms control loop into a separate lower-priority thread. Then re-measure CPU time per job and confirm it is back near 2.5 ms, well under the 7 ms warning line.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "11": {
+  "summary": "The navigation filter (nav_filter) is gradually needing much more processor time for each run. Each cycle used to take about 2.5 ms of CPU and now takes about 16.9 ms, roughly 6.7 times more. Its last run finished in 37 ms against a 100 ms deadline, so no deadline has been missed yet. This is an early warning of a growing trend, not a missed deadline. Orbitrace blamed nav_filter itself rather than another task, and the evidence supports that. Because nav_filter is flight-critical, Orbitrace only raised an advisory and did not throttle it.",
+  "timeline": [
+   "Orbitrace detects that nav_filter's CPU time per job is trending upward (E2).",
+   "nav_filter's latest job completes in 37.0 ms against its 100 ms deadline, still within limits (E1).",
+   "The wait-chain check shows nav_filter is busy computing, not blocked waiting on another task or lock (E4).",
+   "CPU time per job is measured rising from 2.51 ms to 16.88 ms (E5).",
+   "Verdict: self_drift, with culprit nav_filter at priority 55 (E3). 22 of 40 thread-state snapshots agree (E6).",
+   "Action: advisory only, because nav_filter is critical (E7). Black-box trace saved as incident-11.kev (E8)."
+  ],
+  "root_cause": "nav_filter's own workload per cycle is growing. 'Self drift' means the task is slowing down because of its own work, not because another task blocks it or takes its CPU. The evidence shows it spends its time running, not waiting (E4), and its CPU time per job rose about 6.7 times (E5). The usual causes are code doing more work each cycle, for example a list, buffer or history of measurements that keeps growing and is never trimmed. Only 22 of 40 samples (55%) agree (E6), so the diagnosis is likely but not certain. Its 37 ms response time is also more than double its 16.88 ms CPU time (E1, E5), which these items do not fully explain.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Review the black-box trace incident-11.kev (E8) and nav_filter's per-cycle code for any data that grows over time, such as measurement queues, history buffers or matrices that are never trimmed. Then put a hard cap on the work done each cycle, for example a fixed maximum number of measurements processed per job, with old entries dropped or reset. This brings CPU time back toward about 2.5 ms per job. Do not lower nav_filter's priority or give it a sporadic budget (a limit on how much CPU it may use per period). It is flight-critical, so starving it would be worse than the drift. Until the fix is in, keep watching the trend: at the current growth rate, CPU time per job will eventually approach the 100 ms deadline.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "12": {
+  "summary": "Attitude control (attitude_ctl) finished a job in 12.9 ms against a 10 ms deadline (E1). Orbitrace flagged it because the job had not started 70% of the way into its deadline (E2). It could not name a cause or a culprit (E3), so it only advised and took no corrective action (E7). The evidence contains a contradiction. The task was running its own code in 13 of 14 samples (E4, E6), yet its CPU time per job is normal and steady at 1.91 ms against 1.90 ms (E5). So no other thread was blocking it, and it was not doing more work than usual. This looks like a problem inside attitude_ctl's own timing, such as how it decides when a job starts, rather than interference from another thread. The evidence cannot confirm this, so 'unknown' is the honest verdict.",
+  "timeline": [
+   "Orbitrace detects that attitude_ctl's job has not started 70% of the way into its 10 ms deadline (E2).",
+   "Orbitrace takes 14 thread-state samples. In 13 of them attitude_ctl is running its own code, not waiting on a lock or another thread (E4, E6).",
+   "Its CPU time per job is unchanged at 1.91 ms against a 1.90 ms baseline (E5).",
+   "The job finishes at 12.9 ms, missing the 10 ms deadline (E1).",
+   "Verdict: cause unknown, no culprit thread (E3). Action: advise only (E7). Black box trace saved as incident-12.kev (E8)."
+  ],
+  "root_cause": "Not determined. No other thread or lock was implicated: there was no culprit and the task was running its own code (E3, E4, E6). The task's workload did not grow (E5). That leaves the miss inside attitude_ctl's own timing. One possibility is that it was still busy when its new job should have begun, delaying the start. Another is a busy-wait (code that loops while waiting instead of sleeping) or a delay in how the job is released. The mismatch between being on the CPU almost constantly and using only about 1.9 ms per job (E4, E5) points this way. It is a hypothesis to check in the black box trace (E8), not a confirmed cause.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Open incident-12.kev and check when attitude_ctl's job was released versus when it actually started (E8). In attitude_ctl's code, add trace events at the start and end of each job; on QNX these are user trace events, called TraceEvent(_NTO_TRACE_INSERTUSRSTREVENT, ...). This shows whether the time goes to a delayed start or to slow execution. If a busy-wait loop is found, replace it with a blocking wait on a periodic timer pulse, which wakes the task on schedule instead of having it loop.",
+  "confidence": "low",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "13": {
+  "summary": "The attitude control task (attitude_ctl) was in danger of missing its 10 ms deadline. Orbitrace caught it while the job was still running, already past 70% of its time budget and 2.7 ms in (E1, E2). At that moment attitude_ctl was READY, meaning able to run, but was not getting the CPU (E4). The image-preprocessing thread ai_preproc (priority 52) had used 26% of the CPU in the observation window (E5). Orbitrace blamed ai_preproc as a CPU hog, meaning a thread taking processor time others need (E3). On board, it limited ai_preproc to 1 ms of CPU per 10 ms for 8 s (E7). The evidence supports this verdict, but not strongly: only 14 of 23 state samples (about 61%) agreed (E6), and 26% CPU use explains only part of the delay (E5).",
+  "timeline": [
+   "Detection: attitude_ctl's in-flight job passed 70% of its 10 ms deadline, which triggered the monitor (E1, E2).",
+   "Analysis: thread-state samples showed attitude_ctl READY but not running, and ai_preproc (prio 52) holding 26% of the CPU window (E4, E5, E6).",
+   "Verdict: cause cpu_hog, culprit ai_preproc, about 67 ms after detection (E3).",
+   "Action: ai_preproc capped to a 1 ms / 10 ms sporadic budget for 8 s. A sporadic budget is a QNX scheduling limit on how much CPU a thread may use per period (E7).",
+   "Black box trace saved as incident-13.kev for ground analysis (E8)."
+  ],
+  "root_cause": "ai_preproc, a non-flight-critical thread at priority 52, was using enough CPU (26% of the window) that attitude_ctl sat ready to run but could not get the processor (E3, E4, E5). This is a CPU hog, not a lock or server wait: the wait chain shows no mutex and no message server, only competition for the CPU (E4, E5). Confidence is limited because only 14 of 23 samples agree (E6). The evidence does not give attitude_ctl's own priority, so ground should check in incident-13.kev whether other threads also delayed it (E8).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Make the on-board mitigation permanent in configuration. Run ai_preproc under SCHED_SPORADIC (a QNX policy that limits a thread's CPU share) with a budget of about 1 ms per 10 ms, matching the action that was taken (E7). Alternatively, lower ai_preproc's priority clearly below attitude_ctl so it can never compete with attitude control. Before choosing, confirm attitude_ctl's priority and check incident-13.kev for other contending threads (E8).",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "14": {
+  "summary": "The navigation filter task (nav_filter) missed its 100 ms deadline and was still stuck at 157.2 ms, when a normal run takes about 2.7 ms (E1, E4). It was blocked waiting on a semaphore, a signal another part of the software is supposed to send, that Orbitrace does not monitor (E5). It used no CPU while waiting, and no monitored thread held what it was waiting for (E6). All 40 checks of its state agreed (E8). Orbitrace classified it as hung, possibly from corrupted memory such as a radiation upset (E3, E7). The supervisor restarted nav_filter (E9), and a trace was saved for review (E10). The 'hung' diagnosis fits the evidence. Radiation is only one possible explanation. An unmonitored thread or driver that stopped sending the signal would look the same.",
+  "timeline": [
+   "T+158318.2 ms (mission clock): nav_filter's current run passed 70% of its 100 ms deadline, triggering detection (E2).",
+   "Next 86.4 ms: Orbitrace sampled thread state 40 times. Every sample showed nav_filter blocked on an unmonitored semaphore with 0% CPU (E5, E6, E8).",
+   "At about 157.2 ms into the run: Orbitrace declared nav_filter hung (E1, E3, E4, E7).",
+   "Action: the supervisor restarted nav_filter (pid 6684699) to clear any corrupted state (E9).",
+   "Black-box trace incident-14.kev saved (E10)."
+  ],
+  "root_cause": "nav_filter (priority 55) blocked forever on a semaphore that nobody signalled. It was not using CPU, and no monitored thread was holding it up, so this was not CPU starvation or a lock held by another task (E4, E5, E6, E8). Orbitrace attributes this to corrupted state, for example from a radiation upset (E7). The evidence shows only that the semaphore was never signalled. It cannot tell whether nav_filter's own state was corrupted or whether an unmonitored thread or driver that normally signals it stopped. The trace incident-14.kev (E10) should be checked to see who normally signals this semaphore.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ],
+  "suggested_fix": "In nav_filter, replace the unbounded sem_wait() on this semaphore with sem_timedwait() using a timeout below the 100 ms deadline (for example 50 ms). On timeout, nav_filter should skip that cycle, report a fault, and continue. The task would then recover by itself instead of waiting until it is restarted. Also register this semaphore and the thread that signals it with Orbitrace, so future incidents can show whether the signaller failed or nav_filter was corrupted.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "15": {
+  "summary": "The attitude control task (attitude_ctl) finished 93.2 ms late against a 10 ms deadline because it was ready to run but never got the CPU. The navigation filter (nav_filter) had a higher priority (55 vs 50) and used 88% of the CPU during that window. This is the wrong way round: nav_filter runs only every 100 ms, while attitude_ctl must run every 10 ms. The standard rule, called rate-monotonic ordering, gives faster-repeating tasks higher priority. Orbitrace correctly flagged nav_filter as a CPU hog (a task that keeps the processor and starves others). As a temporary fix it lowered nav_filter to priority 45 for 30 s.",
+  "timeline": [
+   "attitude_ctl's 10 ms job became ready to run, but nav_filter (prio 55) held the CPU (E4, E5).",
+   "At 70% of the deadline the job still had not started, and Orbitrace's trigger fired (E2).",
+   "Orbitrace sampled thread states 40 times, and all 40 samples agreed with the diagnosis (E7).",
+   "Verdict: CPU hog, culprit nav_filter, with rate-monotonic priority order broken (E3, E6).",
+   "attitude_ctl finished 93.2 ms late against its 10 ms deadline (E1).",
+   "Orbitrace lowered nav_filter from prio 55 to 45, below attitude_ctl, for 30 s (E8).",
+   "The black box trace was saved as incident-15.kev for ground analysis (E9)."
+  ],
+  "root_cause": "Priorities are misconfigured. nav_filter runs every 100 ms but has priority 55, which is higher than attitude_ctl's priority 50, even though attitude_ctl runs every 10 ms. QNX always runs the highest-priority ready thread. So whenever nav_filter is computing (88% of the window here), attitude_ctl waits in the READY state and misses its deadline. No lock or server is involved; it is purely CPU starvation caused by the wrong priority order.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Permanently fix the priority assignment in the flight software startup configuration so it follows rate-monotonic order. For example, set nav_filter below attitude_ctl (e.g. prio 45, as Orbitrace did temporarily) via pthread_setschedparam or the launch script. Optionally, also give nav_filter a SCHED_SPORADIC budget, which caps how much CPU it can use per period, so it can never starve the 10 ms control loop. Review incident-15.kev to confirm nav_filter's normal CPU use fits within its 100 ms period.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "16": {
+  "summary": "The navigation filter (nav_filter) got stuck inside a single job for about 190 ms. Its jobs normally finish in 2.7 ms, and it has a 100 ms deadline. While stuck, it used most of the CPU and never finished, which is the pattern of a 'runaway' task (a loop that never ends). All 40 snapshots of the thread's state agreed on this. Orbitrace restarted nav_filter through the supervisor so it would start again with clean state. No black-box trace was saved for this incident because the recorder was still saving the previous one. The evidence supports Orbitrace's verdict.",
+  "timeline": [
+   "T0: nav_filter starts a job that normally takes about 2.7 ms (E4).",
+   "T0+70 ms: the job is still running past 70% of its 100 ms deadline, so Orbitrace triggers an investigation (E2).",
+   "T0+100 ms: the deadline passes and the job is still not done (E1).",
+   "During sampling: 40 of 40 thread-state samples show nav_filter running and using 63% of the CPU without finishing (E5, E7).",
+   "About 168 s into the session (detect time) to about 86 ms later: Orbitrace issues a verdict of runaway, naming nav_filter (priority 45) as the culprit (E3).",
+   "At the verdict, about 190 ms into the job: the supervisor restarts nav_filter (pid 6709275) (E1, E8).",
+   "After the restart: the black-box trace is not saved because the recorder is busy with the previous incident (E9)."
+  ],
+  "root_cause": "nav_filter itself is the problem, not another task blocking it. It entered a job that never finished: 190 ms against a normal 2.7 ms (E4). It kept consuming CPU the whole time (E5), with 40/40 samples agreeing (E7). That matches a corrupted loop limit or corrupted internal state (E6). Orbitrace suggests a radiation upset (a bit flip from a charged particle hitting memory) as a likely trigger. That is a plausible hypothesis, not something proven, and no trace was saved to confirm the exact corrupted value (E9). There is no lock and no second thread involved, so this is not a priority inversion (a high-priority task stuck waiting on a lower-priority one).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Make nav_filter protect itself against corrupted loop limits. Put a hard maximum iteration count on every filter loop. Check loop bounds and key state values (for example, matrix sizes, NaN/Inf checks, or a CRC over the persistent state) at the start of each job, and if any check fails, reset to the last known-good state instead of looping. As a backstop, run nav_filter under SCHED_SPORADIC with a CPU budget, so a future runaway cannot use more than its share of the processor before the supervisor steps in. Also allow the black-box recorder to queue a second dump so the next incident is captured for root-cause confirmation.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "17": {
+  "summary": "During imaging, the attitude control task (attitude_ctl) missed its 10 ms deadline by about 3.8 ms. It was ready to run but was kept off the CPU (it was waiting its turn, not blocked on anything). The image pre-processing thread ai_preproc (priority 52) took 43% of the CPU time in that window, so it is the most likely thread crowding out attitude_ctl. Orbitrace classified this as a CPU hog, meaning one thread used so much CPU that others could not run. On board, it temporarily limited ai_preproc's CPU time. The evidence supports this verdict, but only 16 of 27 samples agree, so confidence is moderate.",
+  "timeline": [
+   "t=180690.2 ms: Orbitrace fires because attitude_ctl has not started its job 70% of the way into its 10 ms deadline (E2).",
+   "Thread-state check: attitude_ctl is READY but not running, so it is waiting for CPU rather than for a lock or a reply (E4).",
+   "Same window: ai_preproc (prio 52) used 43% of the CPU time (E5). 16 of 27 thread-state samples agree with this picture (E6).",
+   "About 89.7 ms after detection: verdict issued as cpu_hog, with ai_preproc as the culprit (E3). attitude_ctl ends up 3.8 ms past its 10 ms deadline (E1).",
+   "Action: ai_preproc is capped to a 1 ms per 10 ms sporadic budget for 8 s (E7). A sporadic budget is a QNX limit on how much CPU a thread may use per period.",
+   "The black box trace is saved as incident-17.kev for ground analysis (E8)."
+  ],
+  "root_cause": "ai_preproc runs at priority 52 and is CPU-heavy (43% of the window) during imaging. That starved attitude_ctl of CPU time: it was READY with nothing blocking it, yet it was not scheduled until too late. No lock or server appears in the wait chain, which is consistent with a CPU hog and not a priority inversion. One caveat: only 16 of 27 samples agree, and ai_preproc used 43% rather than nearly all of the CPU, so other threads may also have contributed. The trace incident-17.kev should be checked to confirm this.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Make the on-board limit permanent in configuration. Run ai_preproc under a standing SCHED_SPORADIC budget (for example, 1-3 ms per 10 ms with a low background priority), or lower its normal priority below attitude_ctl's. Either way, image pre-processing can then never delay attitude control. Also review incident-17.kev to confirm that no other thread took the remaining CPU time.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "18": {
+  "summary": "The attitude control task (attitude_ctl), which must finish every 10 ms, took 87.8 ms, almost 9 times its deadline. It was ready to run but could not, because the navigation filter (nav_filter) had a higher priority and used 90% of the CPU time in the observed window. The priorities were set backwards. Under rate-monotonic scheduling (the standard rule that tasks repeating more often get higher priority), the 10 ms attitude task should outrank the 100 ms navigation task, but nav_filter was at priority 55 and attitude_ctl at 50. All 40 of 40 thread-state samples agree. On board, Orbitrace temporarily lowered nav_filter to priority 45 for 30 s and saved a trace file for review. The evidence supports the verdict of a CPU hog caused by misordered priorities.",
+  "timeline": [
+   "Orbitrace sees an attitude_ctl job still running past 70% of its 10 ms deadline and starts an investigation (E2).",
+   "Thread-state sampling finds attitude_ctl READY, meaning it is waiting for a CPU, but not running (E4, E7).",
+   "nav_filter (priority 55) is found using 90% of the CPU in the window (E5).",
+   "Priority check: nav_filter (100 ms period, prio 55) outranks attitude_ctl (10 ms period, prio 50), which breaks rate-monotonic order (E6).",
+   "attitude_ctl finishes after 87.8 ms against a 10 ms deadline (E1).",
+   "Verdict: cpu_hog, culprit nav_filter, with 40 of 40 samples agreeing (E3, E7).",
+   "Action: nav_filter is lowered from priority 55 to 45 for 30 s (E8).",
+   "Black-box trace incident-18.kev is saved for ground analysis (E9)."
+  ],
+  "root_cause": "nav_filter was configured at priority 55, above attitude_ctl at priority 50, even though nav_filter runs every 100 ms and attitude_ctl must run every 10 ms (E6). Because QNX always runs the highest-priority ready thread, nav_filter's heavy computation (90% of the CPU, E5) kept attitude_ctl waiting in the READY state (E4). That delay pushed attitude_ctl to 87.8 ms against its 10 ms deadline (E1). Unanimous sampling supports this conclusion (E7). This is a priority configuration error, not a lock or server problem: no mutex or second thread is involved (E3).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Permanently fix the priority assignment in the flight software startup configuration. Set nav_filter below attitude_ctl, for example at priority 45, to match the 30 s on-board fix that worked (E8), following rate-monotonic order where shorter period means higher priority (E6). As extra protection, consider running nav_filter under SCHED_SPORADIC with a CPU budget, so it cannot take more than a fixed share of each period even if its workload grows. Then review incident-18.kev (E9) to confirm why nav_filter needed 90% of the CPU.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "19": {
+  "summary": "nav_filter, the navigation filter task, got stuck inside a single job (one run of its periodic work). The job normally takes 2.7 ms, but this one ran for 257.3 ms against a 100 ms deadline and never finished. During that time it used 76% of the CPU, so it was busy looping, not waiting on anything. All 40 thread-state snapshots agreed. Orbitrace classified this as a runaway, meaning a task stuck in an endless or overlong loop, and had the supervisor restart nav_filter. The evidence supports that verdict. One gap: no black-box trace was saved for this incident because the recorder was still saving the previous one, so the exact faulty loop or data cannot be identified afterwards.",
+  "timeline": [
+   "Detection at mission time 193990.3 ms: nav_filter's current job passed 70% of its 100 ms deadline without finishing, which triggered Orbitrace (E2).",
+   "Orbitrace sampled the thread 40 times. All 40 samples showed nav_filter running on the CPU (76% usage) and still inside the same job (E5, E7).",
+   "79.3 ms after detection, Orbitrace issued its verdict: runaway, with nav_filter (priority 45) as the culprit (E3).",
+   "The job had been running for 257.3 ms by then, more than 2.5 times the deadline and about 95 times its normal 2.7 ms (E1, E4).",
+   "Action: the supervisor restarted nav_filter (pid 6717467) to clear the corrupted state (E8).",
+   "The black-box trace was not captured because the recorder was busy saving the previous incident (E9)."
+  ],
+  "root_cause": "nav_filter entered a job that never ends. It kept running on the CPU (76%) but made no progress toward finishing, rather than being blocked by another thread or a lock. The wait chain shows no lock and no second thread involved. This pattern fits a corrupted loop limit or corrupted internal filter state, which a radiation-induced bit flip can cause. A plain software bug, such as a filter that fails to converge on unusual input, would look the same. The radiation explanation is Orbitrace's likely interpretation, not something proven by this evidence.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Put a hard limit on nav_filter's loop so one job can never run away. Cap the number of iterations in the filter's update loop, and check that the loop limit and key state values are within valid ranges at the start of each job. If a check fails, reset the filter state instead of looping. As a second layer, run nav_filter under QNX SCHED_SPORADIC (a scheduling mode that gives the task a fixed CPU budget per period) with a budget of about 10 ms per 100 ms. A future runaway would then be throttled instead of taking 76% of the CPU from other tasks. Separately, check why the black-box recorder was still busy from the previous incident, so the next event gets a trace.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "20": {
+  "summary": "The attitude control task (attitude_ctl) finished 114.4 ms late against a 10 ms deadline, about 11 times over its budget (E1). It was ready to run but never got the CPU (E2, E4), because the navigation filter (nav_filter) had a higher priority and used 85% of the processor during that window (E3, E5). The priorities are set in the wrong order for these two tasks. nav_filter runs only every 100 ms but outranks attitude_ctl, which must run every 10 ms (E6). 'Rate-monotonic' is the standard rule that tasks which must run more often get higher priority. All 40 thread-state snapshots agree on this picture (E7). Orbitrace temporarily lowered nav_filter's priority below attitude_ctl for 30 s (E8) and saved a trace for ground review (E9). The evidence supports Orbitrace's CPU-hog verdict.",
+  "timeline": [
+   "T0: attitude_ctl's 10 ms job becomes ready, but nav_filter (prio 55) is using the CPU (E4, E5)",
+   "T0+7 ms: Orbitrace triggers because the job still has not started 70% into its deadline (E2)",
+   "During the window: nav_filter takes 85% of the CPU; all 40 of 40 state samples show attitude_ctl READY but not running (E5, E7)",
+   "Detection: attitude_ctl completes 114.4 ms after release against a 10 ms deadline (E1)",
+   "Verdict: cpu_hog, culprit nav_filter, rate-monotonic priority order broken (E3, E6)",
+   "Action: nav_filter priority lowered from 55 to 45 for 30 s; trace saved as incident-20.kev (E8, E9)"
+  ],
+  "root_cause": "There is a priority misconfiguration. nav_filter, a 100 ms-period task, is set to priority 55, above attitude_ctl, a 10 ms-period task at priority 50 (E6). When nav_filter runs a long computation, it holds the CPU (85% of the window, E5). The more time-critical attitude_ctl is left READY but unable to run (E4), so it misses its deadline by about 104 ms (E1). No lock or other thread is involved. The wait chain shows only CPU starvation, consistent across all samples (E3, E7).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Make Orbitrace's temporary fix permanent in the flight configuration: set nav_filter's priority below attitude_ctl's, for example 45 versus 50. This follows rate-monotonic order, meaning shorter period gets higher priority (E6, E8). If nav_filter must keep a high priority for some reason, run it under QNX SCHED_SPORADIC with a CPU budget, for example a 30 ms budget per 100 ms replenishment period, so it cannot take more than its share. Review incident-20.kev to check how long nav_filter's bursts last before choosing the budget (E9).",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "21": {
+  "summary": "The navigation filter task (nav_filter) got stuck in a single job that ran 231.7 ms against a 100 ms deadline, when its jobs normally finish in about 2.7 ms. It was actively using the CPU (54% while sampled) but never finished the job. That pattern is a 'runaway': code looping without end, most likely because of a corrupted loop limit or corrupted internal data. Orbitrace restarted nav_filter through the supervisor, so a fresh process starts with clean state. No other thread or lock was involved. The black-box trace for this incident was not saved because the recorder was still saving the previous incident.",
+  "timeline": [
+   "T=204798.2 ms: Orbitrace flags nav_filter because its current job has passed 70% of its 100 ms deadline (E2).",
+   "The job keeps running far past its normal 2.7 ms length while consuming CPU (E4, E5).",
+   "About 108.7 ms after detection: the verdict is 'runaway', with nav_filter (priority 45) as the culprit. All 40 of 40 thread-state samples agree (E3, E7).",
+   "nav_filter's late job reaches 231.7 ms, more than twice its 100 ms deadline (E1).",
+   "Orbitrace has the supervisor restart nav_filter (pid 6733851) to clear the corrupted state (E8).",
+   "The black-box trace is not captured because the recorder was busy saving the previous incident (E9)."
+  ],
+  "root_cause": "nav_filter entered a job that never ended. It ran about 86 times longer than normal (232 ms vs 2.7 ms) and stayed busy on the CPU without finishing (E1, E4, E5). No lock or second thread appears in the wait chain, and all 40 samples agree (E3, E7). That rules out waiting on another task and points to nav_filter's own code looping on a bad loop limit or corrupted state. Orbitrace suggests a radiation upset (a stray particle flipping a bit in memory) as a typical trigger (E6). That trigger is a hypothesis only: no trace was saved to confirm it (E9). The 54% CPU figure (E5) also means the task was not running every moment it was sampled, which the evidence does not fully explain.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Make nav_filter protect itself against corrupted state. Give every filter loop a hard maximum iteration count, for example 10x the normal count. Check key state values before each job (for example, range checks or a checksum on loop limits and filter matrices). If a check fails, reset to a known-good state and report a fault rather than looping. Also consider running nav_filter under QNX SCHED_SPORADIC with a per-period CPU budget slightly above its normal 2.7 ms. A sporadic budget lets the task use only a set amount of CPU per period before its priority drops. That way a future runaway cannot crowd out other priority-45-or-lower work while waiting for the supervisor restart. Separately, make sure the black-box recorder can queue or overwrite so that back-to-back incidents still get a trace.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "22": {
+  "summary": "The attitude control task (attitude_ctl) took 128.8 ms to finish a job that must complete within 10 ms (E1, E2). It was not slow on its own: it was waiting on a chain of other threads. attitude_ctl sent a request to bus_server and waited for the reply (E6). bus_server could not answer because it needed telemetry_lock, a lock (a 'one-at-a-time' token for shared data) held by the low-priority housekeeping logger hk_logger, priority 10 (E7). hk_logger was ready to run and release the lock, but the medium-priority ai_detector, priority 30, kept the CPU busy for 80% of the window, so hk_logger never got to run (E8, E9). This is a classic priority inversion: a low-priority thread holding a lock indirectly blocks a high-priority one, while a middle-priority thread keeps the low one off the CPU (E3, E4, E5). All 40 thread-state samples agree (E10). On board, Orbitrace temporarily raised hk_logger to priority 50 until it released the lock (E11) and saved a trace (E12). I agree with the verdict.",
+  "timeline": [
+   "attitude_ctl starts a control job with a 10 ms deadline and sends a request (MsgSend) to bus_server, then waits for the reply (E1, E6).",
+   "bus_server tries to take telemetry_lock, but hk_logger (prio 10) already holds it, so bus_server waits (E5, E7).",
+   "hk_logger is ready to run but ai_detector (prio 30) pre-empts it and uses about 80% of the CPU in the window, so the lock is not released (E4, E8, E9).",
+   "The job passes 70% of its deadline and Orbitrace's trigger fires (E2).",
+   "Orbitrace samples thread states 40 times and all 40 show the same chain. Verdict: priority_inversion, culprit hk_logger (E3, E10).",
+   "Orbitrace boosts hk_logger from prio 10 to 50 until it releases telemetry_lock (E11).",
+   "The attitude_ctl job finishes after 128.8 ms, about 12.9 times its deadline. Black box trace incident-22.kev is saved (E1, E12)."
+  ],
+  "root_cause": "Priority inversion on telemetry_lock. hk_logger (prio 10) held the lock that bus_server needed to serve attitude_ctl's request. hk_logger could not run to release it because ai_detector (prio 30) kept it off the CPU. The lock does not raise the holder's priority to match its waiters, so the high-priority attitude_ctl was effectively stuck at the logger's low priority (E3, E5, E6, E7, E8, E9, E10).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10",
+   "E11",
+   "E12"
+  ],
+  "suggested_fix": "Create telemetry_lock with priority inheritance: call pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT) on its mutex attributes before pthread_mutex_init. With this setting, whenever a higher-priority thread waits on the lock, QNX automatically runs the holder (hk_logger) at the waiter's priority, so ai_detector can no longer starve it. Check that bus_server's channel keeps QNX's default priority inheritance for messages, so attitude_ctl's priority carries through to bus_server. As a further step, keep hk_logger's time holding the lock short, for example by copying the data out and doing slow logging after releasing the lock. Orbitrace's boost (E11) is only a runtime stopgap.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "23": {
+  "summary": "The attitude control task (attitude_ctl) missed its 10 ms deadline. The evidence lists the timing as 3.9 ms, which is most likely how late it finished (E1). Orbitrace blamed the task itself, not another program: each run of the task now uses more processor time than before, up from 1.53 ms to 2.59 ms, about 70% more (E2, E3, E5). The task was busy running, not stuck waiting on a lock or another thread (E4). 12 of 16 snapshots of the thread's state support this, so the evidence is reasonably consistent but not unanimous (E6). Because attitude control is flight-critical, Orbitrace only raised an advisory and did not slow or stop the task (E7). A detailed trace was saved for ground analysis (E8).",
+  "timeline": [
+   "Over recent cycles, attitude_ctl's processor time per run crept up from 1.53 ms to 2.59 ms (E5).",
+   "Orbitrace's trigger fired because this per-run processor time kept rising (E2).",
+   "attitude_ctl missed its 10 ms deadline, reported late by about 3.9 ms (E1).",
+   "Orbitrace checked what the task was doing and found it was running, not waiting on anything (E4). 12 of 16 state snapshots agreed (E6).",
+   "Verdict: self_drift, meaning the task itself is slowing down. Culprit: attitude_ctl at priority 50 (E3).",
+   "Action: advisory only, since the task is critical (E7). Trace saved as incident-23.kev (E8)."
+  ],
+  "root_cause": "The attitude control task's own workload is growing. Each run now needs about 1 ms more processor time than its earlier baseline (1.53 ms to 2.59 ms), and it is not being blocked by other threads (E4, E5). Typical causes are a list or buffer that grows over time, extra logging or diagnostics added to the control loop, or slower math paths such as retries or non-converging iterations. Caveat: an extra ~1 ms per run does not obviously add up to a 3.9 ms deadline miss on its own (E1, E5). Also, 4 of 16 snapshots did not agree (E6). Some extra delay may come from elsewhere, and the saved trace should be reviewed to confirm (E8).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Open incident-23.kev and compare a recent attitude_ctl run with an early one to find which code path grew (E8). Then keep each control-loop run to a fixed amount of work. Move anything not needed every cycle, such as logging, telemetry formatting, or housekeeping on growing data, into a separate lower-priority thread fed by a queue. Also add a check that raises an alarm if a single run exceeds about 2 ms, so future drift is caught well before a deadline miss.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "24": {
+  "summary": "The attitude control task (attitude_ctl) finished 131.1 ms late against a 10 ms deadline. It was waiting on the bus server, which was waiting on telemetry_lock. That lock was held by the low-priority housekeeping logger (hk_logger, prio 10). The logger was ready to run but could not get CPU time, because the mid-priority AI detector (ai_detector, prio 30) was using the CPU for 77% of the window. This is a classic priority inversion: a high-priority task is effectively stuck behind a lower-priority one. Orbitrace's verdict is consistent with all 40 thread-state samples. On board, it temporarily raised hk_logger to priority 50 so it could finish and release the lock.",
+  "timeline": [
+   "Orbitrace flags attitude_ctl because its in-flight job passed 70% of its 10 ms deadline (E2).",
+   "attitude_ctl is blocked sending a message to bus_server and waiting for the reply (E6).",
+   "bus_server needs telemetry_lock, which hk_logger is holding (E5, E7).",
+   "hk_logger (prio 10) is ready to run but gets no CPU time (E8).",
+   "ai_detector (prio 30) pre-empts it and takes 77% of the CPU window (E4, E9).",
+   "All 40 of 40 thread-state samples agree on this chain (E10).",
+   "Verdict: priority inversion, culprit hk_logger (E3).",
+   "Action: hk_logger temporarily boosted from prio 10 to 50 until it releases telemetry_lock (E11).",
+   "attitude_ctl completes 131.1 ms late (E1).",
+   "Black box trace saved as incident-24.kev (E12)."
+  ],
+  "root_cause": "Priority inversion on telemetry_lock. Priority inversion means a high-priority task ends up waiting on a low-priority one, so medium-priority work can delay it indefinitely. Here the low-priority hk_logger held telemetry_lock, which bus_server needed in order to answer attitude_ctl. Mid-priority ai_detector starved hk_logger of CPU, so the lock was never released in time. The lock does not appear to raise its holder's priority automatically (Orbitrace had to boost hk_logger manually), which is what allowed this chain to form.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10",
+   "E11",
+   "E12"
+  ],
+  "suggested_fix": "Initialize telemetry_lock with the priority-inheritance protocol: call pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT) before pthread_mutex_init. With this setting, whichever thread holds the lock automatically runs at the priority of the highest-priority thread waiting for it. Also confirm that bus_server is a QNX message-passing server whose priority follows its clients (the QNX default), so attitude_ctl's high priority reaches hk_logger through the chain. A secondary improvement is to keep hk_logger's critical section short, doing formatting and I/O outside the lock.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "25": {
+  "summary": "The attitude control task (attitude_ctl), which must finish every 10 ms, took 97.3 ms. It was ready to run but never got the CPU, because the navigation filter (nav_filter) had a higher priority (55 vs 50) and used 91% of the processor during that window. Priorities are set backwards here. The standard rule (rate-monotonic: tasks that must run more often get higher priority) says the 10 ms attitude task should outrank the 100 ms navigation task. Orbitrace's verdict of a CPU hog is consistent with all 40 of 40 samples. On board, it temporarily lowered nav_filter to priority 45 for 30 s.",
+  "timeline": [
+   "attitude_ctl's job had still not started 70% of the way into its 10 ms deadline, so Orbitrace triggered (E2).",
+   "During this time attitude_ctl sat READY, meaning able to run but waiting for the CPU (E4).",
+   "nav_filter at priority 55 consumed 91% of the CPU in the window (E5).",
+   "attitude_ctl finished 97.3 ms after release, nearly 10x its 10 ms deadline (E1).",
+   "Orbitrace named the cause as cpu_hog with culprit nav_filter, and all 40 thread-state samples agreed (E3, E7).",
+   "Orbitrace temporarily dropped nav_filter from priority 55 to 45, below attitude_ctl, for 30 s (E8).",
+   "A black box trace was saved as incident-25.kev for ground analysis (E9)."
+  ],
+  "root_cause": "The priority configuration is wrong. nav_filter (period 100 ms) has priority 55, which is above attitude_ctl (period 10 ms, priority 50). This breaks rate-monotonic ordering, where the task that runs more often should get the higher priority. Because of this, nav_filter's long computation (91% CPU) blocks the time-critical attitude loop for its whole run (E4, E5, E6). No lock or other thread is involved, so this is a CPU hog caused by misassigned priorities, not a priority inversion (E3, E7).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Permanently fix the priority assignment in the thread startup configuration: set nav_filter below attitude_ctl, for example priority 45 to match the on-board temporary fix (E8). If nav_filter must keep a high priority, run it under QNX SCHED_SPORADIC instead. This scheduling policy caps how much CPU a thread may use in each period, so its 100 ms computation can no longer monopolize the CPU. Because the on-board change lasts only 30 s, the problem will return unless this configuration change is uploaded.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "26": {
+  "summary": "The navigation filter task (nav_filter) got stuck inside a single work cycle. A cycle normally takes 2.7 ms, but this one ran for about 186 ms against a 100 ms deadline and never finished (E1, E4, E5). No other thread or lock was involved. nav_filter itself was spinning on the CPU, a 'runaway'. Orbitrace restarted the process to clear the bad state (E3, E8). The evidence supports this verdict. However, the black-box trace for this incident was not saved, so the suspected cause (a radiation bit-flip, meaning a memory value changed by a particle strike) cannot be confirmed afterwards (E6, E9).",
+  "timeline": [
+   "T0 (about 186 ms before the verdict): nav_filter starts a normal work cycle, which usually takes 2.7 ms (E4).",
+   "T0+70 ms: the cycle passes 70% of its 100 ms deadline, and Orbitrace's early-warning trigger fires (E2).",
+   "Over the next ~77.5 ms: Orbitrace takes 40 thread-state samples. All 40 show nav_filter busy on the CPU (64% CPU use) and not waiting on anything (E5, E7).",
+   "About 185.7 ms into the cycle: the deadline is missed by a wide margin. Orbitrace rules the cause a runaway, with nav_filter (priority 45) as the culprit (E1, E3).",
+   "Action: the supervisor restarts nav_filter (pid 6742043) so a fresh process starts with clean state (E8).",
+   "Black-box trace for this incident is not saved because the recorder was still saving the previous incident (E9)."
+  ],
+  "root_cause": "nav_filter entered a cycle that would not end. It kept computing instead of finishing a 2.7 ms job, which points to a corrupted loop limit or corrupted internal state (E4, E5, E6). All 40 of 40 samples agree on this (E7). No lock or second thread appears in the wait chain, which rules out priority inversion (one task blocking another through a shared lock) or a slow server. A radiation upset is a plausible trigger, but it is unproven because no trace was captured (E6, E9).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Make nav_filter protect itself against corrupted state. Before each filter loop, check the loop limit and key state values against safe ranges. Add a hard iteration cap, for example 10x the normal count, that aborts the cycle and reloads state from a checksummed (CRC-protected) copy. A bad value then costs one skipped cycle instead of a 100+ ms overrun and a process restart. Separately, have Orbitrace queue black-box saves instead of skipping them when busy, so the next incident's trace is kept (E9).",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "27": {
+  "summary": "The attitude control task (attitude_ctl) finished 83 ms late against a 10 ms deadline. It was ready to run but never got the CPU, because the navigation filter (nav_filter) had a higher priority and used 93% of the CPU during that window. The priorities were set the wrong way round: nav_filter runs every 100 ms, attitude_ctl every 10 ms, and the faster task should normally win. Orbitrace agrees this was a CPU hog. As a temporary fix it lowered nav_filter below attitude_ctl for 30 seconds.",
+  "timeline": [
+   "attitude_ctl's job became ready but did not start. nav_filter (prio 55) kept running instead (E4, E5).",
+   "At 70% of attitude_ctl's 10 ms deadline the job still had not started, so Orbitrace raised an incident (E2).",
+   "Orbitrace took 40 thread-state samples (snapshots of what each thread was doing), and all 40 agreed: attitude_ctl was READY, meaning waiting for CPU, while nav_filter used 93% of the CPU (E5, E7).",
+   "Verdict: CPU hog, culprit nav_filter. The priority order was inverted relative to task periods (E3, E6).",
+   "attitude_ctl's job ended up 83.0 ms late against its 10 ms deadline (E1).",
+   "Action: nav_filter was moved from priority 55 to 45 for 30 s, and the black box trace was saved as incident-27.kev (E8, E9)."
+  ],
+  "root_cause": "The priorities are misconfigured. nav_filter, a 100 ms task, has priority 55, which is higher than attitude_ctl, a 10 ms task at priority 50. This breaks rate-monotonic ordering, the rule that tasks which run more often get higher priority. When nav_filter took 93% of the CPU, attitude_ctl sat ready but starved. No lock or shared resource is involved, so this is a CPU hog, not a priority inversion.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Permanently fix nav_filter's priority in its startup configuration or code (e.g., pthread_setschedparam or the launch script) to a value below attitude_ctl's 50, such as 45, which is the setting Orbitrace applied temporarily. This restores rate-monotonic order. If nav_filter must keep a high priority, run it under SCHED_SPORADIC, a QNX scheduling mode that caps a thread's CPU use per period, so it cannot starve attitude_ctl. Then review incident-27.kev to see why nav_filter needed 93% of the CPU.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "28": {
+  "summary": "The navigation filter task (nav_filter) got stuck inside a single job for about 161 ms, when its jobs normally finish in 2.7 ms. This made it miss its 100 ms deadline (E1, E4). It kept using the processor the whole time and never finished (E5). All 40 checks of the thread's state agreed (E7). Orbitrace classified this as a 'runaway' task (E3), meaning a task stuck in a loop that never ends. It restarted nav_filter, which gives it a fresh, clean copy of its memory (E8). The evidence supports this verdict. No black-box trace was saved for this incident because the recorder was still saving the previous one (E9). The underlying trigger, a radiation upset or a software bug, therefore cannot be confirmed.",
+  "timeline": [
+   "T0: nav_filter starts a job that normally takes about 2.7 ms (E4).",
+   "T0+70 ms: the job is still running past 70% of its 100 ms deadline, which triggers Orbitrace detection (E2).",
+   "T0+100 ms: the deadline passes and the job is still not finished (E1).",
+   "Over the sampling window: 40 of 40 samples show nav_filter running, using 59% of the CPU, and making no progress toward finishing (E5, E7).",
+   "About T0+161 ms: verdict 'runaway', culprit nav_filter at priority 45 (E3, E4).",
+   "Action: the supervisor restarts nav_filter (pid 6758427) to clear any corrupted state (E8).",
+   "The black-box trace is not captured because the recorder is busy with the previous incident (E9)."
+  ],
+  "root_cause": "nav_filter (priority 45) entered a job that never ended. It ran about 60 times longer than normal (161 ms vs 2.7 ms) while actively using the CPU, so it was not blocked waiting on another task (E3, E4, E5, E7). The most likely explanation is a corrupted loop limit or corrupted internal state. A radiation upset (a bit flipped by a charged particle) is one possible cause (E6), but a software bug with bad input is equally possible. Without the black-box trace (E9), the two cannot be told apart.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Make nav_filter protect itself against endless loops: put a hard maximum iteration count on every loop in the filter update, and check its state (for example, covariance values that are finite and within bounds) at the start of each job, resetting to a safe state if the check fails. As a second layer, run nav_filter under SCHED_SPORADIC with an execution budget slightly above its normal 2.7 ms. Under that scheduling mode, QNX drops a thread to a low background priority once it uses up its time allowance, so a runaway job cannot keep holding the CPU at priority 45. Also check the counts of memory errors corrected by error-correcting memory (ECC) and any radiation-sensor data from around this time; this would show whether this was a radiation upset or a repeatable software bug. If restarts recur, enlarge or queue the black-box buffer so the next incident's trace is not lost.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "29": {
+  "summary": "The attitude control task (attitude_ctl) finished 120.6 ms late against a 10 ms deadline, about 12 times over budget. It was not slow on its own. It was stuck waiting behind a chain of other threads. attitude_ctl sent a request to bus_server and waited for the reply. bus_server needed the telemetry_lock (a mutex, meaning only one thread can hold it at a time), but the low-priority hk_logger (prio 10) was holding it. hk_logger was ready to run and release the lock, but the medium-priority ai_detector (prio 30) kept taking the CPU, for 83% of the window. This pattern, where a high-priority task is indirectly held up by a medium-priority one, is called a priority inversion. Orbitrace confirmed it in all 40 of 40 samples. As a temporary fix, it boosted hk_logger to prio 50 so it could finish and release the lock.",
+  "timeline": [
+   "Orbitrace sees attitude_ctl's current job pass 70% of its 10 ms deadline and starts an investigation (E2).",
+   "attitude_ctl is blocked waiting for a reply from bus_server (E6).",
+   "bus_server is waiting for telemetry_lock, which hk_logger (prio 10) holds (E5, E7).",
+   "hk_logger is ready to run but gets no CPU time (E8).",
+   "ai_detector (prio 30) pre-empts hk_logger for 83% of the window (E4, E9).",
+   "All 40 of 40 thread-state samples agree on this chain (E10).",
+   "Verdict: priority inversion, with hk_logger as the lock holder that blocked the chain (E3).",
+   "On-board action: hk_logger is boosted from prio 10 to 50 until it releases telemetry_lock (E11).",
+   "attitude_ctl completes 120.6 ms after its start, against a 10 ms deadline (E1).",
+   "The black box trace is saved as incident-29.kev for ground analysis (E12)."
+  ],
+  "root_cause": "Priority inversion on telemetry_lock. The urgent attitude control path (attitude_ctl to bus_server) needed a lock held by the low-priority hk_logger (prio 10). Because the lock does not pass on the waiter's urgency, the unrelated ai_detector (prio 30) could out-rank hk_logger and starve it for 83% of the window. That held the lock, bus_server and attitude_ctl up for over 110 ms.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10",
+   "E11",
+   "E12"
+  ],
+  "suggested_fix": "Create telemetry_lock with priority inheritance enabled: call pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT) before pthread_mutex_init. With inheritance, whenever bus_server (which runs at the priority of the client it is serving, here attitude_ctl) waits on the lock, hk_logger automatically runs at that higher priority until it releases the lock. ai_detector can then no longer delay it. Also keep hk_logger's time inside telemetry_lock short, for example by copying the data out and doing the logging after unlocking. This makes the on-board boost unnecessary.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "30": {
+  "summary": "The attitude control task (attitude_ctl, priority 50) missed its timing target by about 5 ms against a 10 ms deadline (E1). No other thread was blocking it. It was busy running its own code (E4), and the CPU time each cycle needs has grown from 1.90 ms to 3.45 ms, about 80% more (E5). Orbitrace classed this as 'self drift', meaning the task is slowly doing more work per cycle, and named attitude_ctl as both victim and cause (E2, E3). 16 of 18 snapshots of the thread's state agree with this picture (E6). Because attitude control is flight-critical, Orbitrace only raised an advisory and did not throttle or restart it (E7). A trace was saved for ground analysis (E8). I agree with the verdict.",
+  "timeline": [
+   "Over recent cycles, attitude_ctl's CPU time per job rose steadily from 1.90 ms to 3.45 ms (E5), which triggered the 'own CPU time per job drifting up' detector (E2).",
+   "Detection at t\u2248301878 ms: attitude_ctl was flagged late by about 5.0 ms against its 10 ms deadline (E1).",
+   "Orbitrace sampled thread states. 16 of 18 samples showed attitude_ctl running, not waiting on a lock or another thread (E4, E6).",
+   "Verdict about 76 ms later: cause self_drift, culprit attitude_ctl at priority 50 (E3).",
+   "Action: advisory only, because the culprit is a critical task (E7). Black box trace incident-30.kev saved (E8)."
+  ],
+  "root_cause": "attitude_ctl's own workload per cycle is growing. Its CPU time per job rose from 1.90 ms to 3.45 ms (E5). It spends that time running rather than waiting on locks or other threads (E4), and 16 of 18 thread-state samples agree (E6). This is not a priority inversion (a low-priority thread holding a lock a high-priority one needs), not interference from another CPU-heavy thread, and not a slow server. Something inside the task is doing more work each cycle, for example a growing buffer, list or loop count. The satellite was in nominal/eclipse mode at the time, so eclipse-specific processing is one possible contributor, but the evidence does not confirm this.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "First, use the saved trace incident-30.kev (E8) on the ground to find which code path inside attitude_ctl grew between the 1.90 ms and 3.45 ms jobs. Then put a hard limit on the work done in each 10 ms cycle. For example, cap the number of items or iterations processed per cycle, or clear any buffer that keeps growing. Move any non-essential work (such as logging or telemetry formatting) out of the control loop into a separate lower-priority thread. Do not lower attitude_ctl's priority or give it a sporadic budget (a CPU time allowance that throttles the thread when used up), because it is flight-critical. Until the fix is uploaded, watch its per-job CPU time, since it is already at about 35% of the 10 ms period and rising.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "31": {
+  "summary": "The navigation filter (nav_filter) froze partway through one job. Its jobs normally take 3.2 ms, but this one was still unfinished at 155 ms against a 100 ms deadline. It was not using any CPU. It was waiting on a semaphore (a signal one thread gives another to say 'go ahead'), but no monitored thread was responsible for giving that signal. Orbitrace classed this as a hang and restarted nav_filter. I agree it was a hang. The cause is less certain: Orbitrace suggests a radiation upset, but the same evidence also fits a software bug where the signal is never sent.",
+  "timeline": [
+   "Job start: nav_filter begins a job, which normally finishes in about 3.2 ms (E4).",
+   "About 70 ms in: the job passes 70% of its 100 ms deadline, and Orbitrace's early-warning trigger fires at mission time 313706.2 ms (E2).",
+   "Next 83.8 ms: Orbitrace takes 40 thread-state samples. All 40 show nav_filter blocked on an unregistered semaphore with 0% CPU use, and no monitored thread holds what it is waiting for (E5, E6, E8).",
+   "155 ms: nav_filter has now missed its 100 ms deadline, at 155.1 ms (E1, E4).",
+   "Verdict: cause 'hung', culprit nav_filter, priority 55 (E3, E7).",
+   "Action: the supervisor restarts nav_filter (pid 6766619) as a fresh process (E9).",
+   "Black-box trace saved as incident-31.kev for ground analysis (E10)."
+  ],
+  "root_cause": "nav_filter blocked forever on a semaphore that nothing it can see was going to signal. It was idle (0% CPU), not busy computing, and all 40 samples agree (E5, E6, E8), so this is a true hang and not slowness or competition for the CPU. Orbitrace attributes it to corrupted memory, such as a radiation bit-flip (E7). The evidence does not prove that. The semaphore is 'unregistered' (E5), meaning whoever is supposed to signal it is not tracked by Orbitrace. A missed signal from an untracked process, such as a software bug, fits the evidence equally well. The trace in E10 should be checked to tell these apart.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ],
+  "suggested_fix": "Change nav_filter's wait on this semaphore from an unlimited wait (sem_wait) to a time-limited wait (sem_timedwait). Set the limit to about 50 ms, well inside the 100 ms deadline. On timeout, log the event and skip the cycle or reuse the last good navigation state instead of freezing. Also register this semaphore and the thread that signals it with Orbitrace, so any future incident names the responsible thread. Use incident-31.kev to confirm whether that thread failed to send the signal.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "32": {
+  "summary": "The attitude control task (attitude_ctl) finished 34.1 ms late against its 10 ms deadline. It was not slow itself. It was waiting on a reply from bus_server, and bus_server was sleeping instead of answering. Orbitrace blamed bus_server as a slow server and restarted it through the supervisor. The evidence supports this: 35 of 40 samples showed the same wait chain, and bus_server used almost no CPU, so this was a server stalling while it held a request, not a CPU hog.",
+  "timeline": [
+   "attitude_ctl started a control job with a 10 ms deadline (E1).",
+   "attitude_ctl sent a request to bus_server with MsgSend and blocked waiting for the reply. MsgSend is QNX's call to send a message and wait for an answer (E4).",
+   "While holding that request, bus_server went to sleep (NANOSLEEP, a timed pause) instead of replying (E5).",
+   "The job passed 70% of its deadline still in flight, which triggered Orbitrace (E2).",
+   "Orbitrace sampled thread states 40 times; 35 showed the same chain (E6) and gave the verdict slow_server with culprit bus_server at priority 50 (E3).",
+   "On board, the supervisor restarted bus_server (pid 6664218) (E7).",
+   "A black box trace was saved as incident-32.kev for ground analysis (E8).",
+   "attitude_ctl's job ended up taking 34.1 ms in total (E1)."
+  ],
+  "root_cause": "bus_server pauses (sleeps) inside its request-handling path. Any client waiting on it, including the time-critical attitude_ctl, is held up for the length of the pause. The cause is a sleep or poll-wait inside the server's request handler, not a priority problem or CPU starvation (E3, E4, E5, E6).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Take the sleep out of bus_server's request path. Have the server reply to clients right away, using cached or last-known bus data. Move the slow, timed bus work (the nanosleep or poll-wait for the hardware) into a separate worker thread, or replace it with an interrupt or pulse notification. Check incident-32.kev to find which handler calls nanosleep.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "33": {
+  "summary": "The attitude control task (attitude_ctl) finished its job in 106.3 ms against a 10 ms deadline, more than 10 times too slow (E1). Orbitrace flagged it once the job passed 70% of its deadline (E2). It labeled the cause 'unknown' but named attitude_ctl itself as the culprit (E3). The evidence suggests the task was not blocked by another thread or starved of CPU. Instead it was sitting in its own sleep call (NANOSLEEP, a timed 'pause for N nanoseconds' request) in 38 of 40 snapshots (E4, E5). This points to a sleep or delay inside the control loop's job path that is far too long, possibly a units mistake such as milliseconds versus microseconds. No other thread or lock was involved. Because attitude control is flight-critical, Orbitrace only issued advice and did not intervene (E6). No black-box trace was captured for this incident, so the exact code line cannot be confirmed from a trace (E7).",
+  "timeline": [
+   "Job of attitude_ctl starts; it has a 10 ms deadline (E1).",
+   "Job passes 70% of its deadline (7 ms) and is still not done; Orbitrace raises incident 33 at t=323040.2 ms (E2).",
+   "Over about 86.6 ms Orbitrace samples the task's state 40 times; 38 samples show attitude_ctl blocked in its own NANOSLEEP (E4, E5).",
+   "Verdict issued: cause unknown, culprit attitude_ctl (priority 50) (E3).",
+   "Action: advise only, because the culprit is a critical task (E6).",
+   "Black-box trace not saved because the recorder was still writing the previous incident (E7).",
+   "The job eventually completes after 106.3 ms, about 96 ms late (E1)."
+  ],
+  "root_cause": "attitude_ctl delayed itself. During its job it called a timed sleep (nanosleep) and stayed asleep for most of the roughly 100 ms overrun (E1, E4). This is consistent in 38 of 40 samples (E5). No other thread, lock or server appears in the wait chain (E4), and Orbitrace blamed the task itself (E3). The most likely explanation is a blocking delay inside the control step, such as a sensor-settle wait or a polling delay, or a sleep with the wrong duration or units. It is not a priority inversion or a CPU hog. The exact line is unconfirmed because no trace was saved (E7).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7"
+  ],
+  "suggested_fix": "Remove the relative nanosleep()/delay() from inside the attitude_ctl job. Pace the loop only at the top of each period with clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next_release), advancing next_release by 10 ms each cycle. If the job waits on a sensor, replace the fixed sleep with an interrupt- or pulse-driven wait (InterruptWait/MsgReceive) that has a short timeout. Audit any remaining sleep arguments for unit errors such as ms passed where \u00b5s is expected. Also enlarge or double-buffer the black-box recorder so the next incident's trace is not lost.",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "34": {
+  "summary": "In incident 34, the attitude control task (attitude_ctl) missed its timing. It had not started 70% of the way into its 10 ms deadline. It was ready to run but never got the CPU (E1, E2, E4). Orbitrace blamed a CPU hog, the AI preprocessing thread ai_preproc at priority 52. A CPU hog is a busy thread that keeps the processor and starves other work. ai_preproc used 43% of the observed window (E3, E5). The evidence supports this verdict, though not overwhelmingly: only 10 of 18 thread-state snapshots agreed (E6). On board, Orbitrace temporarily limited ai_preproc to 1 ms of CPU every 10 ms for 8 seconds (E7). A full trace was saved for ground analysis (E8).",
+  "timeline": [
+   "Satellite in imaging mode; ai_preproc (priority 52) is consuming a large share of CPU, 43% of the observation window (E5).",
+   "attitude_ctl's job becomes due but sits in READY state, meaning it wants to run but is not given the CPU (E4).",
+   "At 70% of its 10 ms deadline the job still has not started, so Orbitrace raises an alarm (E2). The task ends up 3.5 ms off against the 10 ms deadline (E1).",
+   "Orbitrace samples thread states 18 times; 10 samples point to ai_preproc as the cause (E6). Verdict: cpu_hog, culprit ai_preproc (E3).",
+   "Orbitrace caps ai_preproc to a 1 ms per 10 ms sporadic budget for 8 s (E7). A sporadic budget is a QNX feature that lets a thread run at its normal priority only for a fixed slice of time per period.",
+   "Black box trace incident-34.kev is saved for ground review (E8)."
+  ],
+  "root_cause": "ai_preproc, a compute-heavy AI preprocessing thread at priority 52, used a large share of the CPU (43% of the window). It kept attitude_ctl waiting in the ready queue past 70% of its deadline (E3, E4, E5). No lock or second thread appears in the wait chain, which fits plain CPU starvation rather than a priority inversion (E4, E5). Confidence is moderate for three reasons: only 10 of 18 samples agreed (E6), the evidence does not show attitude_ctl's own priority, and 43% is a large share but not total use of the CPU (E5).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Make the temporary on-board cap permanent in ai_preproc's launch configuration. Run ai_preproc under SCHED_SPORADIC with a budget of about 1 ms per 10 ms at priority 52, and a low fallback priority such as 10 once the budget is used up. Then confirm that attitude_ctl's priority is set above ai_preproc's budget-exhausted priority, so attitude control can always preempt the AI work. Before finalizing the budget size, verify on the ground with incident-34.kev that the 1 ms / 10 ms cap removed the misses without starving imaging work (E7, E8).",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "35": {
+  "summary": "The navigation filter task (nav_filter) stopped making progress mid-job. It sat blocked on a semaphore (a signal one thread waits for until another thread 'posts' it) that nobody Orbitrace monitors was going to post. It ran 163.1 ms against a 100 ms deadline, when it normally finishes in 2.7 ms. It used no CPU while stuck, so it was waiting, not overloaded. Orbitrace classified this as a hang and restarted nav_filter, which clears any bad internal state. I agree it was a hang. The radiation-upset explanation is plausible, but the evidence does not prove it. Because the semaphore is unregistered, a software bug where the expected signal was never sent fits the evidence equally well.",
+  "timeline": [
+   "One nav_filter job started and blocked on an unregistered semaphore. Normal job time is 2.7 ms (E4, E5).",
+   "The job passed 70% of its 100 ms deadline, which triggered Orbitrace detection (E2).",
+   "Orbitrace took 40 thread-state samples. All 40 showed nav_filter blocked, using 0.0% CPU, with no monitored thread holding what it waited for (E6, E8).",
+   "The job reached 163.1 ms, overrunning its 100 ms deadline (E1, E4).",
+   "Verdict: cause 'hung', culprit nav_filter, priority 55 (E3, E7).",
+   "The supervisor restarted nav_filter (pid 6783003) (E9).",
+   "The black-box trace was saved as incident-35.kev (E10)."
+  ],
+  "root_cause": "nav_filter was blocked indefinitely on a semaphore that no monitored thread was going to post, so its job never completed (E4, E5, E6, E8). Orbitrace attributes this to corrupted state, as a radiation upset could cause (E7). That attribution is an inference, not an observation. Because the semaphore is unregistered, Orbitrace cannot see which thread was supposed to post it (E5, E6). A missed or lost post from an unmonitored thread is an equally consistent explanation. The trace in incident-35.kev (E10) should be reviewed to tell these two apart.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10"
+  ],
+  "suggested_fix": "In nav_filter, replace the blocking sem_wait() on this semaphore with sem_timedwait() using a timeout well under the deadline, for example 50 ms. On timeout, log the event and recover or skip the cycle instead of blocking forever. Also register this semaphore and its posting thread with Orbitrace. Then a future occurrence will show whether the poster failed (a software bug) or the state was corrupted (a possible radiation upset).",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "36": {
+  "summary": "Flight-control task attitude_ctl was at risk of missing its 10 ms deadline. Orbitrace flagged it when the job was past 70% of its deadline, after 5.4 ms of run time (E1, E2). During that time attitude_ctl was ready to run but not getting the CPU (E4). The image-processing thread ai_preproc (priority 52) was using 29% of the CPU in the same window (E5), so Orbitrace blamed it as a CPU hog (E3). On board, Orbitrace temporarily limited ai_preproc's CPU time (E7) and saved a trace for review (E8). The evidence supports the verdict, but only 9 of 17 snapshots agreed (E6), so the attribution is moderately, not strongly, certain.",
+  "timeline": [
+   "attitude_ctl starts a control cycle with a 10 ms deadline (E1).",
+   "attitude_ctl sits READY (wants to run) but is not scheduled on the CPU (E4); meanwhile ai_preproc (prio 52) consumes 29% of the CPU window (E5).",
+   "The in-flight job passes 70% of its deadline, which triggers detection; the job had run 5.4 ms (E1, E2).",
+   "Orbitrace samples thread states: 9 of 17 samples point to ai_preproc (E6) and it issues a cpu_hog verdict (E3).",
+   "Action: ai_preproc is capped to a sporadic budget of 1 ms per 10 ms for 8 s, meaning it may use at most 1 ms of CPU in every 10 ms (E7).",
+   "Black box trace incident-36.kev is saved for ground analysis (E8)."
+  ],
+  "root_cause": "CPU starvation. attitude_ctl was ready but could not run because ai_preproc (priority 52) was taking a large share of the CPU (29%) at the same time (E3, E4, E5). No lock or wait on another thread appears in the chain, so this is not a priority inversion (E4, E5). Caveat: only 9 of 17 samples agree (E6), and 29% is not total starvation. Other activity may have contributed; the saved trace can confirm this (E8).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8"
+  ],
+  "suggested_fix": "Make the temporary limit permanent in configuration. Run ai_preproc under SCHED_SPORADIC, a QNX scheduling mode that drops a thread to a low background priority once it uses up its CPU budget. Use a budget such as 1 ms per 10 ms replenishment period, the same values used on board (E7), with a low priority well below attitude_ctl. Alternatively, lower ai_preproc's normal priority below attitude_ctl's priority. Before choosing, review incident-36.kev (E8) to confirm that ai_preproc was the main consumer, since sample agreement was only 9/17 (E6).",
+  "confidence": "medium",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "37": {
+  "summary": "The attitude control task (attitude_ctl) finished 72.8 ms late against a 10 ms deadline. It was ready to run but never got the CPU because a higher-priority thread, nav_filter, used 94% of the processor during that window. nav_filter has priority 55 and runs every 100 ms. attitude_ctl has priority 50 and runs every 10 ms, so the slower task outranked the faster, more urgent one. Orbitrace classified this as a CPU hog, meaning one thread kept the processor busy and starved others. As a temporary fix it lowered nav_filter's priority to 45 for 30 seconds. The evidence supports this verdict.",
+  "timeline": [
+   "attitude_ctl's 10 ms job was due to run but stayed READY (waiting for CPU), not running (E1, E4).",
+   "nav_filter at priority 55 occupied 94% of the CPU in the observation window (E5).",
+   "At 70% of the deadline the job still had not started, so Orbitrace raised an incident (E2).",
+   "All 40 of 40 thread-state samples agreed on the picture (E7). The verdict was cpu_hog with culprit nav_filter (E3).",
+   "Orbitrace saw that rate-monotonic order was broken: the 100 ms task outranked the 10 ms task (E6). Rate-monotonic means shorter-period tasks should get higher priority.",
+   "Action taken: nav_filter was moved from priority 55 to 45, below attitude_ctl, for 30 s (E8).",
+   "The black-box trace was saved as incident-37.kev for ground analysis (E9).",
+   "attitude_ctl ultimately completed 72.8 ms after release, well past its 10 ms deadline (E1)."
+  ],
+  "root_cause": "Priority misconfiguration. nav_filter (100 ms period) was given priority 55, higher than attitude_ctl's 50, even though attitude_ctl runs every 10 ms (E6). Because QNX always runs the highest-priority ready thread, nav_filter's long burst of work (94% of the window, E5) kept attitude_ctl waiting in the READY state (E4). attitude_ctl therefore missed its deadline by a wide margin (E1, E2). No lock or wait on another thread was involved; this is pure CPU starvation (E3, E7).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Make the on-board correction permanent in the flight configuration. Set nav_filter's priority below attitude_ctl's, for example 45 versus 50, so that priorities follow rate-monotonic order (shorter period gets higher priority). Because the 30 s override is temporary, also review why nav_filter needs about 94% CPU in bursts. If it must stay high priority, run it under a QNX sporadic-server budget (SCHED_SPORADIC), which caps how much CPU it can take per period.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "38": {
+  "summary": "The navigation filter task (nav_filter) got stuck inside a single job. It normally finishes a job in about 2.8 ms, but this one was still running after 148 ms, well past its 100 ms deadline (E1, E4). During that time it kept using the processor (59% while sampled) without ever finishing (E5). All 40 thread-state checks agreed (E7). No other thread or lock was involved, so this was not a case of one task blocking another (E3). Orbitrace classed it as a 'runaway' job, meaning a loop that never ends, possibly from corrupted data such as a radiation bit-flip (E6). It restarted nav_filter, which gives the process a clean memory state (E8). No black-box trace was saved for this incident because the recorder was still saving the previous one (E9). That means we cannot confirm from a trace whether the cause was radiation or a software bug.",
+  "timeline": [
+   "T0: a nav_filter job starts. Such jobs normally take about 2.8 ms (E4).",
+   "At 70 ms (70% of the 100 ms deadline), the job is still running and Orbitrace's watchdog triggers (E2). Detection was logged at 366846.2 ms mission time.",
+   "Over the next ~70 ms, Orbitrace takes 40 samples of the thread's state. All 40 show nav_filter busy on the CPU (59% usage) and not finishing (E5, E7).",
+   "About 148 ms after the job started: verdict 'runaway', culprit nav_filter at priority 45 (E1, E3).",
+   "Action: the supervisor restarts nav_filter (pid 6803483) so it starts again from a clean state (E8).",
+   "The black-box trace was not captured because the recorder was busy saving the previous incident (E9)."
+  ],
+  "root_cause": "nav_filter itself entered a job that never ended. In practice this means a loop that keeps going because its limit or its internal data has become invalid. The evidence is: elapsed time about 50 times its normal job length (E4), steady CPU use with no completion (E5), unanimous samples (E7), and no other thread or mutex in the chain (E3). Corrupted state, for example from a radiation upset, is a plausible trigger (E6). Without the black-box trace (E9), a software bug such as an unbounded loop on certain sensor inputs cannot be ruled out.",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9"
+  ],
+  "suggested_fix": "Make nav_filter's job unable to run forever. Put a hard cap on loop iterations in the filter update, sized well above the worst case seen in normal ~2.8 ms jobs. Also check the filter state (finite values, sane covariance) at the start of each job. If either check fails, reset the filter to its last good state and report the fault, rather than spinning until the supervisor has to restart the process. As a backstop, consider running nav_filter under a QNX sporadic-scheduling budget, which limits how much CPU time it can use in each period. That way a future runaway cannot starve lower-priority tasks. Separately, give the black-box recorder a second buffer so incidents that arrive close together are still captured.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ },
+ "39": {
+  "summary": "The attitude control task (attitude_ctl) finished in 107.6 ms against a 10 ms deadline, about 10 times too slow (E1). Orbitrace flagged it while the job was still running, once it passed 70% of its deadline (E2). The cause was a priority inversion, meaning an important task got stuck waiting behind a less important one (E3). attitude_ctl asked bus_server for service and waited for the reply (E6). bus_server needed telemetry_lock, a shared lock held by the low-priority housekeeping logger hk_logger, priority 10 (E5, E7). hk_logger was ready to run and release the lock, but the higher-priority ai_detector, priority 30, kept the CPU for 81% of the window (E4, E8, E9). All 40 of 40 thread-state snapshots agree (E10). On board, Orbitrace temporarily raised hk_logger to priority 50 so it could finish and release the lock (E11). A full trace was saved as incident-39.kev (E12).",
+  "timeline": [
+   "Job of attitude_ctl starts with a 10 ms deadline (E1).",
+   "attitude_ctl sends a request to bus_server and blocks waiting for the reply (E6).",
+   "bus_server tries to take telemetry_lock, but hk_logger (prio 10) already holds it (E5, E7).",
+   "hk_logger is ready to run but ai_detector (prio 30) pre-empts it for 81% of the window, so the lock is never released (E8, E9).",
+   "The attitude_ctl job passes 70% of its deadline and Orbitrace triggers (E2).",
+   "Orbitrace confirms the wait chain with 40 of 40 agreeing samples and issues a priority_inversion verdict blaming hk_logger (E3, E10).",
+   "Orbitrace boosts hk_logger from prio 10 to 50 until it releases telemetry_lock (E11).",
+   "attitude_ctl completes at 107.6 ms, well past its deadline (E1).",
+   "Black box trace incident-39.kev is saved (E12)."
+  ],
+  "root_cause": "Priority inversion through a server. telemetry_lock does not raise the priority of whoever holds it. So when bus_server, working on behalf of the high-priority attitude_ctl, waited on that lock, its holder hk_logger stayed at priority 10. The medium-priority ai_detector (prio 30) could then starve hk_logger. The whole chain, attitude_ctl to bus_server to hk_logger, stalled behind unrelated AI work (E3-E9). The evidence fully supports Orbitrace's verdict (E10).",
+  "evidence_refs": [
+   "E1",
+   "E2",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10",
+   "E11",
+   "E12"
+  ],
+  "suggested_fix": "Create telemetry_lock with priority inheritance by calling pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT) before pthread_mutex_init(). With this setting, any thread holding the lock, such as hk_logger, is automatically raised to the priority of the highest waiter (here bus_server, running on behalf of attitude_ctl) until it releases it. Also confirm that bus_server's channel was not created with _NTO_CHF_FIXED_PRIORITY. That flag would stop bus_server from inheriting attitude_ctl's priority. As a further safeguard, keep hk_logger's work while holding the lock short; for example, copy the data and release the lock before doing slow logging.",
+  "confidence": "high",
+  "agrees_with_orbitrace": true,
+  "source": "Claude (claude-opus-5-5)"
+ }
+}

@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import analyst
 import ccsds
 import otel
+import record_reports
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # TeX Gyre Heros (GUST Font License), served locally: the page loads nothing from the network
@@ -83,7 +84,11 @@ def broadcast(obj):
 
 
 def run_analyst(v, enabled):
-    report = analyst.analyze(v) if enabled else analyst.template(v)
+    rec = REPLAY_REPORTS.get(str(v["incident"]))
+    if rec:      # a real AI report saved with the recording (ground/record_reports.py)
+        report = dict(rec, source=rec.get("source", "AI") + " (recorded)")
+    else:
+        report = analyst.analyze(v) if enabled else analyst.template(v)
     with lock:
         state["reports"][v["incident"]] = report
     with open(os.path.join(DATA, "reports.jsonl"), "a") as f:
@@ -92,6 +97,7 @@ def run_analyst(v, enabled):
 
 
 REPLAY = None          # path of the recording being replayed, when not live
+REPLAY_REPORTS = {}    # incident -> AI report saved next to the recording, if any
 OTEL = None            # otel.Exporter when --otlp is given
 OTEL_T0 = time.time_ns()
 recorder = None        # (gzip file, start time) while recording
@@ -404,12 +410,17 @@ def main():
     ap.add_argument("--replay", metavar="FILE.jsonl.gz",
                     help="no target needed: play a recording into the dashboard, in a loop")
     a = ap.parse_args()
-    global REPLAY, recorder, OTEL
+    global REPLAY, REPLAY_REPORTS, recorder, OTEL
     if a.otlp:
         OTEL = otel.Exporter(a.otlp)
         print(f"exporting OpenTelemetry (OTLP/HTTP JSON) to {a.otlp}", flush=True)
     if a.replay:
         REPLAY = a.replay
+        side = record_reports.sidecar(a.replay)
+        if os.path.exists(side):
+            with open(side) as f:
+                REPLAY_REPORTS = json.load(f)
+            print(f"{len(REPLAY_REPORTS)} recorded AI reports from {side}", flush=True)
         threading.Thread(target=replay_loop, args=(a.replay, not a.no_ai), daemon=True).start()
         print(f"Orbitrace ground station, replaying {a.replay}: http://localhost:{a.port}", flush=True)
     else:

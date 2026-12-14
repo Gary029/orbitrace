@@ -35,6 +35,11 @@ python3 server.py --replay ../docs/replay/orbitrace-session.jsonl.gz
 # open http://localhost:8080 (fault buttons are disabled in a replay)
 ```
 
+Every finding in the replay comes with the incident report Claude (Opus 5.5) wrote for it,
+saved next to the recording, so you see real AI reports without credentials of your own.
+To have Claude write fresh ones on your machine, sign in first (`ant auth login`, or set
+`ANTHROPIC_API_KEY`) and run `python3 ground/record_reports.py docs/replay/orbitrace-session.jsonl.gz`.
+
 **2. Check that it really runs on QNX 8.0.** On the target, while the dashboard is live:
 
 ```text
