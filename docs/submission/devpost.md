@@ -4,6 +4,19 @@ Paste each section into the matching Devpost field. Category: **Developer Toolin
 
 ---
 
+## Project name (60 max)
+
+Orbitrace: live timing forensics for QNX 8.0
+
+## Elevator pitch (200 max)
+
+When a real-time task misses its deadline, Orbitrace finds the thread that made it late and
+contains it live on QNX 8.0, before the watchdog reboots your satellite.
+
+## Thumbnail
+
+`docs/submission/thumbnail.png` (1500x1000, 3:2)
+
 ## Tagline (one line)
 
 Live timing forensics for QNX 8.0: when a task is late, Orbitrace names the thread that made it
