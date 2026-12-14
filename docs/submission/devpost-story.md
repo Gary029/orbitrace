@@ -22,6 +22,15 @@ calls per job (491 ns in total); from then on, Orbitrace finds the cause of ever
 contains it with the smallest possible action. The clearest way to show it is one real incident
 from our QNX target.
 
+**For QNX developers, it is a timing debugger.** Run your system under Orbitrace during
+integration and every missed deadline arrives with its cause, the wait chain that proves it, and
+a kernel trace of the moment in tracelogger's standard `.kev` format (readable with
+`traceprinter` or the System Profiler). The repository also ships the tools we used to test our
+own work: `fsw_inject` to inject faults, `campaign` to run blind fault campaigns with a hidden
+answer key, `otbench` to measure the instrumentation cost, and an MCP server so you can ask Claude
+about the findings. Because it is cheap enough to stay in the build (491 ns per job, 2 to 3% of
+one core), the same daemon can then fly with the system and protect it.
+
 ### One incident, start to finish
 
 The demo flight software runs a 100 Hz attitude loop (`attitude_ctl`, priority 50, 10 ms deadline).
