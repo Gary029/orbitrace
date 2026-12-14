@@ -143,3 +143,48 @@ NASA cFS, CCSDS / ECSS PUS-C, MCP, OpenTelemetry.
   diagnose it with `devctl(DCMD_PROC_TIDSTATUS)`, `ClockId()` and the mutex's owner field,
   fix it live with `SchedSet()` (75 deadline misses down to 14), then properly with
   `PTHREAD_PRIO_INHERIT` (0). Every command and output was run on QNX 8.0 under QEMU.
+
+## Additional info page (for judges, not public)
+
+**Is your project new?** New (first commit 10 Dec 2026). "If it existed before": N/A
+
+**Category:** Developer Tooling & Host Tools
+
+**Repository:** https://github.com/Gary029/orbitrace
+
+**Build and run instructions:**
+
+QNX version: QNX SDP 8.0 (QNX Everywhere, free non-commercial licence).
+Target: QEMU x86_64 (2 vCPUs, KVM), image built with mkqnximage --type=qemu.
+Toolchain: qcc with the gcc_ntox86_64 target (GCC 12.2), driven by CMake (cmake/qnx-x86_64.cmake). Host: Ubuntu 22.04 (tested in WSL2 on Windows 11), Python 3.10 for the ground station.
+
+Steps (full first-time setup in docs/SETUP.md):
+1. source scripts/env.sh && bash scripts/image.sh build && bash scripts/image.sh run   (boots the QNX target; keep open)
+2. source scripts/env.sh && bash scripts/build.sh && bash scripts/deploy.sh
+3. ssh root@$(bash scripts/image.sh ip) sh /data/orbitrace/bin/target-run.sh start
+4. python3 ground/server.py, then open http://localhost:8080 and inject faults from the dashboard (or /data/orbitrace/bin/fsw_inject <fault> on the target).
+
+Without QNX: cd ground && python3 server.py --replay ../docs/replay/orbitrace-session.jsonl.gz plays a recorded QNX session into the same dashboard.
+
+**How the project meets the main technology requirement:**
+
+Orbitrace runs on QNX 8.0 (QEMU x86_64 target). It is a daemon (orbitraced) and a library (liborbitrace) built with QNX SDP 8.0, plus demo flight software that runs on the same target.
+
+Products and QNX features used, and where to look:
+- QNX SDP 8.0 via QNX Everywhere: the SDK, headers and libraries everything is built against.
+- qcc (gcc_ntox86_64): compiles every target binary, through CMake (cmake/qnx-x86_64.cmake, scripts/build.sh).
+- mkqnximage: builds and boots the QEMU target image (scripts/image.sh).
+- Neutrino kernel thread introspection, devctl(DCMD_PROC_TIDSTATUS): reads any thread's state, priority, real priority and what it is blocked on (blocked.connect.pid). This is how Orbitrace follows a wait chain. daemon/procinfo.c, daemon/blame.c (walk, investigate).
+- Per-thread CPU-time clocks, ClockId(pid, tid): which thread used the CPU while the late task waited. daemon/procinfo.c, daemon/sampler.c.
+- Neutrino message passing (name_attach, MsgSend/MsgReceive, pulses): the demo's telemetry server and the orbictl control channel; blocked-in-MsgSend is what blame follows across processes. demo/fsw/bus_server.c, tools/orbictl.c, daemon/report.c.
+- SchedSet() with SCHED_SPORADIC budgets and priority boosts: containment without a reboot. daemon/actuate.c (actuate, undo_all).
+- Kernel tracer in ring mode (tracelogger, TraceEvent): the per-incident black box (.kev files). daemon/report.c.
+- ThreadCtl runmask pinning: monitor on CPU 0, flight software on CPU 1. lib/liborbitrace/orbitrace.c.
+- Process-shared PTHREAD_PRIO_NONE mutex: recreates the Mars Pathfinder bug on purpose. demo/fsw/fsw_common.c.
+- NASA core Flight System ported to QNX 8.0 and monitored by Orbitrace (upstream https://github.com/nasa/cFS, our patch in integrations/cfs/qnx-port.patch).
+
+Evidence it runs on QNX: probe/qnx_probe.c checks every mechanism above on the target (9/9 pass, docs/results/2026-12-10-qemu-probe.txt); all campaign results in docs/results/ were measured on the QNX target; the README shows uname -a and pidin output from the target; the video shows the target terminal and live faults.
+
+**Codelab:** https://github.com/Gary029/orbitrace/blob/main/docs/codelab/catch-a-priority-inversion.md
+
+**AI tools used:** Claude Code (Anthropic, Claude Opus models) as a coding assistant for writing, testing and documenting the code; design decisions, testing on the QNX target and responsibility are the author's. Inside the product, the ground station uses the Claude API (Anthropic Python SDK) to turn each verdict into a plain-English incident report (optional; a fixed template is used without credentials), and an MCP server lets Claude query findings. Nothing AI runs on the QNX target or in the flight path.
