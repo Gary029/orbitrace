@@ -137,7 +137,7 @@ NASA cFS, CCSDS / ECSS PUS-C, MCP, OpenTelemetry.
 ## Links
 
 - Repository: https://github.com/Gary029/orbitrace (Apache-2.0)
-- Video: (YouTube link, public)
+- Video: https://youtu.be/YU9sUSstTk8 (public)
 - Codelab (paste into the **Best Codelab / Tutorial** field): https://github.com/Gary029/orbitrace/blob/main/docs/codelab/catch-a-priority-inversion.md
   "Catch a priority inversion on QNX 8.0 in 30 minutes": recreate the Mars Pathfinder bug,
   diagnose it with `devctl(DCMD_PROC_TIDSTATUS)`, `ClockId()` and the mutex's owner field,

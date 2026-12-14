@@ -5,6 +5,10 @@
 > When a task is late, the late task usually isn't the problem. Orbitrace finds the one that
 > is, and contains it before your satellite reboots.
 
+**[Watch the 2:44 demo video](https://youtu.be/YU9sUSstTk8)**: the Pathfinder bug and a radiation upset, diagnosed and contained live on a QNX 8.0 target, then explained by Claude.
+
+[![Orbitrace demo video on YouTube](https://img.youtube.com/vi/YU9sUSstTk8/maxresdefault.jpg)](https://youtu.be/YU9sUSstTk8)
+
 ![Orbitrace ground station replaying a recorded QNX session: the response-time chart of the 100 Hz attitude loop with its deadline, the mission-mode strip and eclipse shading, the alarms panel, the space link, and a finding that names the culprit thread, its wait chain and the action taken](docs/dashboard.png)
 
 ![Animated mission view from the same recorded session: Landsat 8 on its real orbit over a real Earth crosses the South Atlantic Anomaly, enters Earth's shadow on battery with the payload off, then the camera eases in as it comes into contact with the Svalbard ground station and packets travel up and down the link; on the right, its pointing error from the real job timings](docs/img/mission-view.gif)
@@ -77,9 +81,13 @@ three terminals.
 
 ## The problem
 
-In 1997 Mars Pathfinder kept resetting on Mars: a low-priority task held a shared lock, a
-medium-priority task kept it off the CPU, and the high-priority bus task missed its deadline.
-Finding that took engineers hours of lab replay with debug tools that never flew.
+In 1997 Mars Pathfinder kept resetting on Mars ([Jones, 1997](https://www.cs.cornell.edu/courses/cs614/1999sp/papers/pathfinder.html)):
+a low-priority task held a shared lock, a medium-priority task kept it off the CPU, and the
+high-priority bus task missed its deadline. The flight software lead wrote that it took the team
+"less than 18 hours" on the lab replica just to make it happen again, and that the cause was a
+priority inversion ([Reeves, JPL, 1997](https://www.cs.cornell.edu/courses/cs614/1999sp/papers/pathfinder2.html)).
+In orbit, radiation adds faults no lab predicts: on Landsat 7, the vast majority of single event
+upsets occurred over the South Atlantic Anomaly ([USGS](https://www.usgs.gov/landsat-missions/single-event-upset)).
 
 Flight software today is still debugged that way. A watchdog tells you *that* the control loop
 was late, never *why*; the late task is usually the victim. Orbitrace runs **on the QNX
