@@ -1,107 +1,143 @@
-# Orbitrace demo video: script (target 2:45, hard limit 3:00)
+# Orbitrace demo video: 2:30 script (v2)
 
-Record at 1920×1080, browser zoom 100 %, dashboard in the **Control room** theme, **Sound on**
-(Voice off, so it does not talk over the narration). No music unless it is your own or
-licence-free. Everything on screen is ours or NASA public domain (Earth imagery, Landsat 8
-model). Speak at an easy pace: the narration below is about 390 words.
+Target length: 2:30 (hard limit 3:00; judges stop watching at 3:00). Narration is about 330
+words at a calm pace. Everything is recorded on the **live QNX target**: the dashboard in the
+browser, plus one terminal for scene 2. Scene 6 is the GitHub page.
 
-Before recording:
-- Boot the QNX VM, deploy, start the ground station (`python3 server.py`), wait for
-  "Link: live" and for the baselines to finish learning (about 20 s).
-- Open a terminal with an ssh session to the target for scene 2.
-- Do one practice run of each fault so you know where the finding appears.
+**Record each scene as its own clip** and join them in editing: the satellite is in contact
+with the ground only 25 s of every 90 s orbit, so scene 5 means waiting for a pass, and you can
+cut the wait.
 
 ---
 
-## 1. Hook (0:00 to 0:15)
+## Before you record (15 minutes)
 
-**Screen:** dashboard full screen, Figure 3 (Earth and Landsat 8) visible. Optional title text:
-"Orbitrace: live timing forensics for QNX".
-
-**Say:** "In 1997 Mars Pathfinder kept rebooting on Mars. A low-priority task held a lock, a
-medium-priority one kept it off the CPU, and the critical bus task missed its deadline.
-Engineers needed hours of lab replay to find it. Orbitrace finds it in about a tenth of a
-second, on board, while the system keeps running."
-
-## 2. It runs on QNX 8.0 (0:15 to 0:30)
-
-**Screen:** terminal: `ssh root@<target>` then `uname -a` (shows QNX 8.0.0) and
-`pidin -p orbitraced` or `pidin | grep -E "orbitraced|attitude|nav_filter"`. Cut back to the
-dashboard top bar showing "Link: live, 192.168.122.x".
-
-**Say:** "This is QNX 8.0 on QEMU. Orbitrace runs on the target next to a small satellite
-flight software: a 100 hertz attitude loop, navigation, housekeeping, a payload."
-
-## 3. What you are looking at (0:30 to 0:55)
-
-**Screen:** slow scroll: Figure 1 (lanes), Figure 2 (band and dotted worst-case line), Figure 3.
-Point the cursor at each as you name it.
-
-**Say:** "Figure 1 is every thread's real CPU time, read from QNX's per-thread clocks. Figure 2
-is the attitude loop's response time, its normal band, and the worst case expected once in a
-billion jobs, fitted on board. Figure 3 is the satellite on its real orbit: shadow, and the
-ground station at Svalbard."
-
-## 4. Fault one: the Pathfinder bug (0:55 to 1:25)
-
-**Screen:** click **Pathfinder inversion**. The alarm tone sounds, the master alarm turns red,
-Figure 1 freezes on the finding with the wait-chain arrows. Zoom on the finding card.
-
-**Say:** "I inject the Pathfinder bug. Orbitrace follows the wait chain through the QNX kernel:
-attitude control is blocked on the bus server, the server waits on a lock, the lock holder is
-starved by the AI payload. Priority inversion, culprit housekeeping logger. It boosts the
-holder until it releases the lock, then undoes the boost. No reboot."
-
-## 5. Fault two: a radiation upset (1:25 to 1:50)
-
-**Screen:** click **Radiation upset: runaway**. Show the red ring on the satellite in Figure 3,
-the South Atlantic Anomaly outline, then the two findings (CPU hog with reorder, then runaway
-with restart). Click **Acknowledge** on the master alarm.
-
-**Say:** "Now a radiation upset, the kind satellites take over the South Atlantic Anomaly. A
-flipped bit leaves the navigation filter in a job that never ends. Orbitrace first protects the
-control loop, then sees a task stuck ten times longer than normal, using the CPU, and restarts
-just that task, before the hardware watchdog would reboot the computer."
-
-## 6. Talking to the satellite (1:50 to 2:15)
-
-**Screen:** wait for "In contact with Svalbard". Click **Are you alive?** and
-**Corrupted command**, then disable one event-action row. Show the telecommand log turning
-"completed", the corrupted one "rejected, CRC error", and the packet dots on the link.
-
-**Say:** "The ground sees the satellite only during passes. Findings wait on board and come
-down as standard CCSDS packets. Commands go up the same way: checked on board, verified with
-PUS service 1 reports. A corrupted command is rejected. The automatic responses are a
-service 19 table the ground can switch per cause."
-
-## 7. Evidence (2:15 to 2:35)
-
-**Screen:** README on GitHub: the containment table (929 to 108 lost cycles), the campaign
-table, then `verify/README.md`.
-
-**Say:** "In blind campaigns it named the right cause in 30 of 30 faults on the latest run,
-every radiation upset, with zero false alarms. Containment cut lost control cycles by 88 percent and prevented
-every watchdog reset. A model checker verified the containment code and found three real bugs,
-now fixed. It also runs next to NASA's core Flight System on QNX."
-
-## 8. Close (2:35 to 2:50)
-
-**Screen:** dashboard, then the repository URL and the licence.
-
-**Say:** "Nothing here is satellite-only. Any QNX system with deadlines, a driver-assistance
-pipeline, a surgical robot, a factory controller, gets the same live root cause and the
-smallest fix. Orbitrace. Open source, Apache 2.0."
+1. **Free port 8080.** If the replay ground station is still running in a PowerShell window,
+   close it (Ctrl+C).
+2. **Window 1: the QNX target.** Skip this if the VM is already running.
+   ```powershell
+   wsl -d Ubuntu-22.04 -u root
+   ```
+   ```bash
+   cd /mnt/c/Users/marve/orbitrace && source scripts/env.sh && bash scripts/image.sh run
+   ```
+   Leave it open.
+3. **Window 2: start Orbitrace and the flight software on the target.**
+   ```powershell
+   wsl -d Ubuntu-22.04 -u root
+   ```
+   ```bash
+   cd /mnt/c/Users/marve/orbitrace && source scripts/env.sh
+   ssh root@$(bash scripts/image.sh ip) sh /data/orbitrace/bin/target-run.sh start
+   ssh root@$(bash scripts/image.sh ip)
+   ```
+   You are now on the QNX target. Type `clear`. This window is scene 2; set its font to 18 pt.
+4. **Window 3: the live ground station.**
+   ```powershell
+   wsl -d Ubuntu-22.04 -u root
+   ```
+   ```bash
+   cd /mnt/c/Users/marve/orbitrace && python3 ground/server.py
+   ```
+   Open http://localhost:8080 in Chrome, zoom **100%**. The top bar must say **Link: live**.
+   Wait **60 seconds** so every task finishes learning its normal timing.
+5. In the dashboard's Alarms panel: **Sound on**, **Voice off** (it would talk over you).
+6. **Practise each fault once** (Pathfinder inversion, Radiation upset: runaway) so you know
+   where the finding appears. The Pathfinder fault needs the payload, which is off in eclipse:
+   inject it when Figure 3 does **not** say "In Earth's shadow".
+7. Windows **Do Not Disturb** on. Record 1920x1080 with Xbox Game Bar (**Win+Alt+R**) or OBS,
+   with system sound (for the alarm tones) and your microphone.
 
 ---
 
-## Shot list checklist
+## Scene by scene
 
-- [ ] `uname -a` shows QNX 8.0 on the target
-- [ ] "Link: live" in the top bar
-- [ ] Pathfinder inversion: tone, master alarm, wait-chain arrows, boost, undo
-- [ ] Radiation upset: ring on the satellite, reorder then restart
-- [ ] Master alarm acknowledged
-- [ ] A pass: telecommand completed, corrupted command rejected, packets on the link
-- [ ] README results and the proofs
-- [ ] Repository URL on screen at the end
-- [ ] Total under 3:00
+### 1. The problem (0:00–0:15)
+**Screen:** the dashboard, scrolled so Figure 3 (Earth and Landsat 8) is in view. Let it move.
+
+> "In 1997, Mars Pathfinder kept rebooting on Mars. The critical task was late, but it wasn't
+> the problem. A low-priority task held a lock it needed. Finding that took engineers hours of lab replay.
+> Orbitrace finds it in a tenth of a second, on board, while the system keeps running."
+
+### 2. Real QNX 8.0 (0:15–0:27)
+**Screen:** window 2 (the target). Type:
+```sh
+uname -a
+pidin | grep -E "orbitraced|attitude|nav_filter"
+```
+Then cut to the dashboard top bar showing **Link: live**.
+
+> "This is QNX 8.0 on QEMU. Orbitrace runs on the target, beside a small satellite flight
+> software: a 100 hertz control loop, navigation, housekeeping and an AI payload."
+
+### 3. The Pathfinder bug, live (0:27–0:57)
+**Screen:** scroll to the top. Click **Pathfinder inversion**. The tone sounds, the master alarm
+turns red, Figure 1 freezes with the wait-chain arrows. Move the cursor slowly along the
+finding card: culprit, chain, action.
+
+> "I inject the Pathfinder bug. Attitude control is late. Orbitrace asks the QNX kernel who
+> it's waiting on, and follows the chain: the bus server, then a lock, then the lock holder,
+> housekeeping, starved by the AI payload. It boosts the holder until it lets go of the lock,
+> then puts it back. No reboot. The watchdog never fires."
+
+### 4. A radiation upset (0:57–1:22)
+**Screen:** click **Acknowledge** on the master alarm. Click **Radiation upset: runaway**. Show
+the red ring on the satellite in Figure 3 and the South Atlantic Anomaly outline, then the two
+findings in the feed (CPU hog, then runaway with restart).
+
+> "Over the South Atlantic Anomaly, radiation flips bits. Here one leaves the navigation filter
+> stuck in a job that never ends. Orbitrace protects the control loop first, then sees a task
+> ten times past its normal time, burning CPU, and restarts that task alone, before the
+> watchdog would reboot the whole computer."
+
+### 5. Talking to the satellite (1:22–1:45)
+**Screen:** wait until Figure 3 says **In contact with Svalbard** (cut the wait). Click
+**Are you alive?**, then **Corrupted command**. Show the telecommand log: one "completed", one
+"rejected, CRC error", and the packet dots travelling the link in Figure 3.
+
+> "The ground only sees the satellite during passes. Findings wait on board and come down as
+> standard CCSDS packets. Commands go up the same way, and every one is verified. A corrupted
+> command is rejected on board."
+
+### 6. The evidence (1:45–2:12)
+**Screen:** https://github.com/Gary029/orbitrace in the browser. Scroll slowly: the
+**At a glance** table, the containment chart, then **verify/README.md**.
+
+> "In blind tests it named the right cause in 30 of 30 faults, with zero false alarms.
+> Containment cut lost control cycles by 88 percent and stopped every watchdog reset. And a
+> model checker verified the containment code: it never throttles a critical task, and every
+> action is undone. It found three real bugs on the way, all fixed."
+
+### 7. Close (2:12–2:28)
+**Screen:** back to the dashboard, Figure 3 moving. Optional end card: the repository address.
+
+> "Nothing here is satellite-only. A car's camera pipeline, a surgical robot, a factory
+> controller: any QNX system with deadlines gets the root cause, live, and the smallest fix.
+> Orbitrace. Open source, on GitHub."
+
+---
+
+## If something goes wrong on the day
+
+- **Top bar says "replay of a recorded session", or nothing updates:** the replay server still holds port 8080.
+  Close it, restart window 3, reload the page.
+- **Pathfinder inversion shows no finding:** the satellite was in eclipse (payload off) or the
+  baselines were still learning. Wait 30 seconds and click again.
+- **A different first finding appears for the radiation upset (CPU hog):** that's expected;
+  the runaway restart follows within a second. Keep recording.
+- **Short on time:** cut scene 5. Keep 1, 2, 3, 4 and 6.
+- **No QNX VM on the day:** the replay (`python ground/server.py --replay
+  ../docs/replay/orbitrace-session.jsonl.gz`) shows scenes 1, 3, 4, 5 and 6 from a real recorded
+  QNX session, but the fault buttons are off. Then say "a recorded session" instead of
+  "I inject".
+
+## Upload
+
+- YouTube, **Public** (the rules require public; Unlisted is not enough). No music unless you
+  made it or it is licence-free; everything on screen is ours or NASA public domain.
+- Title: *Orbitrace: live timing forensics for satellite flight software on QNX 8.0*
+- Description: https://github.com/Gary029/orbitrace and one line: "Finds the real cause of a
+  missed deadline on QNX 8.0, live, and contains it without a reboot."
+- Paste the link into the Devpost video field, and send it to me to add to the README and
+  `docs/submission/devpost.md`.
+- Check it plays while signed out, and that it's under 3:00.
